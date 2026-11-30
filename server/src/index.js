@@ -9,6 +9,7 @@ import { createRecoveryMailer } from './services/recoveryMail.js';
 import { createHallazgoRepository } from './repositories/hallazgos.js';
 import { createAvisoRepository } from './repositories/avisos.js';
 import { createCatalogoRepository } from './repositories/catalogos.js';
+import { createCuentaRepository } from './repositories/cuentas.js';
 import { createSolicitudRepository } from './repositories/solicitudes.js';
 
 if (!process.env.DATABASE_URL) {
@@ -35,6 +36,7 @@ const app = createApp({
   hallazgoStorage: createHallazgoRepository(pool),
   avisoStorage: createAvisoRepository(pool),
   catalogoStorage: createCatalogoRepository(pool),
+  cuentaStorage: createCuentaRepository(pool),
   solicitudStorage: createSolicitudRepository(pool),
   recovery: createRecoveryService({
     tokens: createRecoveryTokens(createRecoveryTokenRepository(pool)),
