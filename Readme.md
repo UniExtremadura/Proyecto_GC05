@@ -183,3 +183,124 @@ Requiere la migración `012-decisiones-solicitudes.sql` de SCRUM-131 (`npm.cmd r
 - Es de solo lectura: no hay controles para cambiar el estado ni la decisión. Sin solicitudes enlaza a la búsqueda de hallazgos; con 404 indica que la solicitud no existe o no es propia; con 401 ofrece iniciar sesión.
 - Módulo HTTP: `getMisSolicitudes()` y `getMiSolicitud(id)` en `client/src/api/solicitudes.js`.
 - Pruebas: `client/src/MyRequestsPage.test.jsx` y los casos SCRUM-130 de `client/src/api/solicitudes.test.jsx`.
+
+### Asignar Conserjes a facultades (US-025 / SCRUM-143)
+
+API administrativa para conceder y revocar el rol Conserje,
+consultar las asignaciones y modificar la facultad asignada.
+
+No requiere migraciones nuevas. Reutiliza la tabla
+`asignaciones_conserje` de `007-hallazgos.sql`.
+
+#### Contrato de la API
+
+Todas las rutas requieren una sesión activa con rol ADMINISTRADOR.
+Las operaciones de escritura requieren un origen permitido.
+
+- `GET /api/admin/conserjes`: devuelve 200 con
+  `{ conserjes: [{ id, email, rol, activo, facultad }] }`.
+  La facultad contiene `{ id, nombre }` o null si existe
+  una inconsistencia previa en los datos.
+- `PUT /api/admin/cuentas/:id/asignacion`: recibe exclusivamente
+  el JSON `{ "facultadId": "UUID-de-facultad" }`.
+  Concede el rol CONSERJE o modifica su facultad.
+  Devuelve 200 con `{ id, email, rol, activo, facultad }`.
+- `DELETE /api/admin/cuentas/:id/asignacion`: revoca el rol Conserje
+  y elimina su asignación. Devuelve 200 con
+  `{ id, email, rol: "USUARIO", activo, facultad: null }`.
+
+La cuenta y la facultad deben estar activas para realizar una
+asignación. No se permite convertir directamente un Administrador
+en Conserje. Cada Conserje tiene una única facultad asignada.
+
+Las operaciones son atómicas y utilizan bloqueos transaccionales,
+incluido el bloqueo consultivo compartido con US-024.
+
+#### Errores HTTP
+
+- 400: identificadores o datos JSON no válidos.
+- 401: sesión inexistente o cuenta de sesión desactivada.
+- 403: rol, origen o ámbito territorial no autorizado.
+- 404: cuenta o facultad inexistente.
+- 409: cuenta o facultad inactiva, o cambio de rol incompatible.
+- 413: cuerpo de la petición demasiado grande.
+- 415: formato distinto de JSON en la asignación.
+- 503: almacenamiento no disponible.
+- 500: error interno sin detalles privados.
+
+#### Permisos territoriales de hallazgos
+
+- GET /api/hallazgos/opciones ofrece al Conserje únicamente
+  su facultad activa asignada.
+- POST /api/hallazgos devuelve 403 fuera de su facultad.
+- PATCH /api/hallazgos/:id impide editar hallazgos propios de
+  otra facultad o trasladarlos fuera de su ámbito territorial.
+- PATCH /api/hallazgos/:id/estado impide retirar o devolver
+  hallazgos propios de otra facultad.
+- Se mantienen las restricciones anteriores de autoría y estado.
+- Los permisos se revalidan dentro de las transacciones.
+- Una reasignación tiene efecto sin iniciar otra sesión.
+- Usuarios y Administradores mantienen su comportamiento anterior.
+- Un Conserje sin asignación activa carece de permisos territoriales.
+- Reasignar o revocar conserva hallazgos, solicitudes e historial.
+
+La coherencia entre el rol y la asignación se garantiza mediante
+las operaciones del servidor, sin introducir una nueva restricción
+de base de datos contra modificaciones directas inconsistentes.
+
+#### Integración con la revisión de solicitudes (AC-06)
+
+El módulo `server/src/security/facultades.js` proporciona:
+
+- `getAmbitoCuenta(client, userId, { lock })`: obtiene el rol
+  vigente y la facultad activa asignada.
+- `puedeGestionarFacultad(ambito, facultadId)`: comprueba
+  los permisos territoriales de gestión de hallazgos.
+- `puedeRevisarFacultad(ambito, facultadId)`: autoriza
+  exclusivamente al Conserje de la facultad correspondiente.
+- `puedeRevisarSolicitud(client, userId, solicitudId, { lock })`:
+  comprueba la facultad del hallazgo asociado a la solicitud.
+
+Para listar solicitudes, obtener el ámbito del Conserje y restringir
+la consulta SQL mediante hallazgos.facultad_id. No utilizar una
+facultad enviada por el cliente como fuente de autorización.
+
+Para consultar una solicitud concreta, comprobar su pertenencia
+a la facultad asignada antes de devolver información privada.
+
+Para validar o rechazar una solicitud, ejecutar el siguiente
+control dentro de la misma transacción que registra la decisión:
+
+    const permitido = await puedeRevisarSolicitud(
+      client,
+      userId,
+      solicitudId,
+      { lock: true },
+    );
+
+Si permitido es false, cancelar la operación sin modificar datos.
+Los registros implicados se bloquean durante la comprobación.
+
+Pendiente de integración: las rutas de listado, detalle y decisión
+de solicitudes deben incorporar estos controles. SCRUM-143 proporciona
+y prueba el mecanismo de autorización, pero no implementa esas rutas.
+
+#### Pruebas automatizadas
+
+- `server/tests/conserjes-api.test.js`: 31 pruebas de API.
+- `server/tests/conserjes.postgres.test.js`: 25 subpruebas y una
+  prueba principal con PostgreSQL real.
+
+Ejecución individual:
+
+    npx vitest run server/tests/conserjes-api.test.js
+    node --env-file=.env --test server/tests/conserjes.postgres.test.js
+
+Ambos archivos están incluidos en los comandos generales del proyecto.
+
+Validación global de SCRUM-143:
+
+- npm test: 876 pruebas superadas en 39 archivos.
+- npm run test:db: 122 pruebas superadas.
+- Total: 998 pruebas superadas y 0 fallos.
+- Nuevas pruebas contabilizadas de US-025: 57.
