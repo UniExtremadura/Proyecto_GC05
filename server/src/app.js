@@ -1,3 +1,5 @@
+import { cuentaController } from './controllers/cuentas.js';
+import { createCuentaService, CuentaError } from './services/cuentas.js';
 import express from 'express';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
@@ -48,6 +50,7 @@ export function createApp({
   hallazgoStorage = createHallazgoRepository(),
   avisoStorage = createAvisoRepository(),
   catalogoStorage = createCatalogoRepository(),
+  cuentaStorage,
   solicitudStorage = createSolicitudRepository(),
   avisoLimit = 30,
   recoveryLimit = 30,
@@ -341,6 +344,36 @@ export function createApp({
     catalogos.setActivo,
   );
   
+  // SCRUM-140 / US-024: administración de cuentas.
+  const cuentas = cuentaController(createCuentaService(cuentaStorage));
+
+  app.get(
+    '/api/admin/cuentas',
+    authenticated,
+    requireAdministrador,
+    cuentas.list,
+  );
+
+  app.patch(
+    '/api/admin/cuentas/:id/estado',
+    authenticated,
+    requireAdministrador,
+    requireSameOrigin,
+    requireJson,
+    express.json({ limit: '16kb', strict: true }),
+    cuentas.setActivo,
+  );
+
+  app.patch(
+    '/api/admin/cuentas/:id/rol',
+    authenticated,
+    requireAdministrador,
+    requireSameOrigin,
+    requireJson,
+    express.json({ limit: '16kb', strict: true }),
+    cuentas.setRol,
+  );
+
   const solicitudes = createSolicitudService(solicitudStorage);
   // SCRUM-131 / US-019: listado de solicitudes propias.
   app.get('/api/solicitudes/mias', authenticated, async (req, res) => {
@@ -383,6 +416,7 @@ export function createApp({
       error instanceof HallazgoError ||
       error instanceof AvisoError ||
       error instanceof CatalogoError ||
+      error instanceof CuentaError ||
       error instanceof SolicitudError
     ) {
       return res.status(error.status).json({
