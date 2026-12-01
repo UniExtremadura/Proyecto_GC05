@@ -2,6 +2,8 @@
  * Vite ya redirige /api al backend; en el monolito se utiliza el mismo origen.
  * La cookie HttpOnly la administra el navegador, nunca localStorage.
  */
+export const ACCOUNT_DEACTIVATED_MESSAGE = 'Cuenta desactivada, póngase en contacto con su Universidad pertinente.';
+
 export async function login({ email, password }) {
   let response;
   try {
@@ -22,7 +24,11 @@ export async function login({ email, password }) {
     429: 'Demasiados intentos. Inténtalo más tarde.',
   };
   if (!response.ok) {
-    // Mensajes controlados: un 401 nunca revela si existe la cuenta.
+    const data = await response.json().catch(() => null);
+    if (response.status === 403 && data?.code === 'ACCOUNT_DEACTIVATED') {
+      throw new Error(ACCOUNT_DEACTIVATED_MESSAGE);
+    }
+    // Los demás errores no muestran detalles internos de la API.
     throw new Error(messages[response.status] || 'No se ha podido completar la operación.');
   }
   let data;

@@ -602,7 +602,8 @@ describe('SCRUM-140: actualizacion inmediata de permisos', () => {
         password: 'Prueba1234',
       });
 
-    expect(response.status).toBe(401);
+    expect(response.status).toBe(403);
+    expect(response.body.code).toBe('ACCOUNT_DEACTIVATED');
 
     const acceso = await agent.get('/api/admin/cuentas');
     expect(acceso.status).toBe(401);
