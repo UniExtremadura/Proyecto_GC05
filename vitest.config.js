@@ -23,6 +23,7 @@ export default defineConfig({
       'server/tests/catalogos-api.test.js',
       'server/tests/cuentas-api.test.js',
       'server/tests/conserjes-api.test.js',
+      'server/tests/account-notifications.test.js',
       'client/src/**/*.test.jsx',
     ],
     environment: 'node',

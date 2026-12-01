@@ -65,6 +65,7 @@ it('respeta el contrato y la contraseña, incluye cookies y bloquea duplicados',
 it.each([
   [400, 'Datos de acceso inválidos.'],
   [401, 'Credenciales incorrectas.'],
+  [403, 'No se ha podido completar la operación.'],
   [404, 'El servicio de inicio de sesión todavía no está disponible.'],
   [429, 'Demasiados intentos. Inténtalo más tarde.'],
   [500, 'No se ha podido completar la operación.'],
@@ -88,6 +89,17 @@ it('permite reintentar tras un fallo de red', async () => {
   expect(await screen.findByText(/No se pudo conectar/)).toBeInTheDocument();
   expect(screen.getByLabelText('Contraseña')).toHaveValue('');
   expect(screen.getByRole('button', { name: 'Iniciar sesión' })).toBeEnabled();
+});
+
+it('explica el rechazo de una cuenta desactivada y limpia la contraseña', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403,
+    json: async () => ({ code: 'ACCOUNT_DEACTIVATED', message: 'detalle del servidor' }) }));
+  render(<LoginForm />);
+  const user = await fill();
+  await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
+  expect(await screen.findByText('Cuenta desactivada, póngase en contacto con su Universidad pertinente.')).toBeInTheDocument();
+  expect(screen.getByLabelText('Contraseña')).toHaveValue('');
+  expect(screen.queryByText('detalle del servidor')).not.toBeInTheDocument();
 });
 
 it.each([{}, null])('no presenta éxito con una respuesta incompleta: %s', async data => {

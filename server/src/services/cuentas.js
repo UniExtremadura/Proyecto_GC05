@@ -7,7 +7,7 @@ export class CuentaError extends Error {
   }
 }
 
-export function createCuentaService(cuentas) {
+export function createCuentaService(cuentas, { onDeactivated = () => {} } = {}) {
   return {
     async setRol(cuentaId, rol) {
       if (rol === 'CONSERJE') {
@@ -81,6 +81,8 @@ export function createCuentaService(cuentas) {
         throw new CuentaError(404, 'La cuenta indicada no existe.');
       }
 
+      // El repositorio ya confirmó la transacción y cerró las sesiones persistentes.
+      if (!activo) onDeactivated(cuenta.id ?? cuentaId);
       return cuenta;
     },
 
