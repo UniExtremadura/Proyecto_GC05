@@ -24,6 +24,7 @@ import { loginController } from './controllers/login.js';
 import { createProfileService, ProfileError } from './services/profile.js';
 import { profileController } from './controllers/profile.js';
 import { requireAuth } from './security/auth.js';
+import { createAccountNotifications } from './security/accountNotifications.js';
 import { createPasswordService, PasswordError } from './services/password.js';
 import { passwordController } from './controllers/password.js';
 import { RecoveryError } from './services/recovery.js';
@@ -176,6 +177,8 @@ export function createApp({
 
   // Perfil del usuario autenticado: US-005.
   const authenticated = requireAuth(users);
+  const accountNotifications = createAccountNotifications(users);
+  app.get('/api/auth/notifications', authenticated, accountNotifications.watch);
   const profile = profileController(createProfileService(users));
   const catalogos = catalogoController(catalogoStorage);
   const adminCatalogos = [authenticated, requireAdministrador];
@@ -345,7 +348,9 @@ export function createApp({
   );
   
   // SCRUM-140 / US-024: administración de cuentas.
-  const cuentas = cuentaController(createCuentaService(cuentaStorage));
+  const cuentas = cuentaController(createCuentaService(cuentaStorage, {
+    onDeactivated: accountNotifications.deactivate,
+  }));
 
   app.get(
     '/api/admin/cuentas',
@@ -421,6 +426,8 @@ export function createApp({
     ) {
       return res.status(error.status).json({
         message: error.message,
+        ...(error instanceof LoginError && error.code === 'ACCOUNT_DEACTIVATED'
+          ? { code: error.code } : {}),
         ...(error.errors ? { errors: error.errors } : {}),
       });
     }

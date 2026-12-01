@@ -2,10 +2,11 @@
 import argon2 from 'argon2';
 
 export class LoginError extends Error {
-  constructor(status, message, errors) {
+  constructor(status, message, errors, code) {
     super(message);
     this.status = status;
     this.errors = errors;
+    this.code = code;
   }
 }
 
@@ -35,7 +36,7 @@ export function createLoginService(users) {
     const credencialesIncorrectas = () =>
       new LoginError(401, 'Correo o contraseña incorrectos.');
 
-    if (!usuario || !usuario.activo || !usuario.password_hash) {
+    if (!usuario || !usuario.password_hash) {
       throw credencialesIncorrectas();
     }
 
@@ -46,6 +47,13 @@ export function createLoginService(users) {
 
     if (!passwordIsValid) {
       throw credencialesIncorrectas();
+    }
+
+    // Informar del estado solo después de comprobar la contraseña de esa cuenta.
+    if (!usuario.activo) {
+      throw new LoginError(403,
+        'Cuenta desactivada, póngase en contacto con su Universidad pertinente.',
+        undefined, 'ACCOUNT_DEACTIVATED');
     }
 
     // Devolver únicamente los datos necesarios para crear la sesión.

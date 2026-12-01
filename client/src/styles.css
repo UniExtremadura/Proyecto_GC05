@@ -123,3 +123,31 @@ footer { padding: 2rem 0; color: #455f58; }
 .catalogo-feedback, .catalogo-empty { padding: .85rem; border: 1px solid #cbd8d5; border-radius: .5rem; }
 .catalogo-feedback.success { background: #e8f2ef; }
 @media (max-width: 760px) { .catalogo-layout { grid-template-columns: 1fr; } }
+
+/* SCRUM-138 / US-024: administración de cuentas, con los controles compartidos del proyecto. */
+.admin-cuentas { max-width: 72rem; }
+.cuenta-filters fieldset, .cuenta-confirm fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.cuenta-filters legend { font-weight: 700; font-size: 1.15rem; }
+.cuenta-filter-fields { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(9rem, 1fr)); gap: 1rem; }
+.cuenta-filter-fields > div { display: grid; align-content: start; }
+.cuenta-results-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; border-top: 1px solid #cbd8d5; margin-top: 1.5rem; padding-top: 1rem; }
+.cuenta-results-heading h2 { font-size: 1.2rem; margin: 0; }
+.cuenta-results-heading p { margin: 0; color: #455f58; }
+.cuenta-list { list-style: none; display: grid; gap: .75rem; padding: 0; }
+.cuenta-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; border: 1px solid #cbd8d5; border-radius: .5rem; padding: 1rem; }
+.cuenta-info { min-width: 0; flex: 1 1 18rem; overflow-wrap: anywhere; }
+.cuenta-info h3 { font-size: 1rem; margin: 0 0 .45rem; }
+.cuenta-badges { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.cuenta-role, .cuenta-own { font-size: .85rem; font-weight: 650; color: #455f58; }
+.cuenta-own { background: #e8f2ef; border-radius: .3rem; padding: .1rem .4rem; color: #085d50; }
+.cuenta-item-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cuenta-item-actions button, .cuenta-pagination button { margin: 0; }
+.cuenta-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin: 1.5rem 0 0; }
+.cuenta-confirm { margin-top: 1.5rem; border: 1px solid #617d77; border-radius: .75rem; background: #f1f6f5; padding: 1.25rem; }
+.cuenta-confirm h2 { font-size: 1.2rem; margin: 0; }
+.cuenta-confirm form { margin-bottom: 0; }
+.cuenta-confirm label { display: block; }
+.cuenta-target { font-weight: 650; overflow-wrap: anywhere; }
+.cuenta-feedback, .cuenta-empty { padding: .85rem; border: 1px solid #cbd8d5; border-radius: .5rem; }
+.cuenta-feedback.success { background: #e8f2ef; }
+@media (max-width: 700px) { .cuenta-filter-fields { grid-template-columns: 1fr; gap: 0; } }
