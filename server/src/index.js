@@ -6,6 +6,8 @@ import { createRecoveryTokenRepository } from './repositories/recoveryTokens.js'
 import { createRecoveryTokens } from './services/recoveryTokens.js';
 import { createRecoveryService } from './services/recovery.js';
 import { createRecoveryMailer } from './services/recoveryMail.js';
+import { createMailer } from './services/mail.js';
+import { createDecisionMail } from './services/decisionMail.js';
 import { createHallazgoRepository } from './repositories/hallazgos.js';
 import { createAvisoRepository } from './repositories/avisos.js';
 import { createCatalogoRepository } from './repositories/catalogos.js';
@@ -29,15 +31,22 @@ const sessionMiddleware = createSessionMiddleware(
   process.env.SESSION_SECRET,
 );
 
+const users = createUserRepository(pool);
 const app = createApp({
-  users: createUserRepository(pool),
+  users,
   sessionMiddleware,
   // SCRUM-105: hallazgos, rasgos privados y fotos en PostgreSQL.
   hallazgoStorage: createHallazgoRepository(pool),
   avisoStorage: createAvisoRepository(pool),
   catalogoStorage: createCatalogoRepository(pool),
   cuentaStorage: createCuentaRepository(pool),
-  solicitudStorage: createSolicitudRepository(pool),
+  solicitudStorage: createSolicitudRepository(pool, {
+    sendDecisionNotice: createDecisionMail({
+      users,
+      sendMail: createMailer({ port: process.env.SMTP_TEST_PORT ?? 1025 }),
+      logError: () => console.error('No se pudo enviar el correo de decisión de recuperación.'),
+    }),
+  }),
   recovery: createRecoveryService({
     tokens: createRecoveryTokens(createRecoveryTokenRepository(pool)),
     sendRecovery: createRecoveryMailer({

@@ -8,6 +8,7 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { createUserRepository } from '../src/repositories/users.js';
 import { createSolicitudRepository, MOTIVO_HALLAZGO_ENTREGADO } from '../src/repositories/solicitudes.js';
+import { createDecisionMail } from '../src/services/decisionMail.js';
 import { createSessionMiddleware } from '../src/security/sessions.js';
 import { hashPassword } from '../src/security/passwords.js';
 
@@ -103,9 +104,18 @@ test('SCRUM-145: revisión de solicitudes por Conserjería con PostgreSQL real',
       );
     }
 
+    const users = createUserRepository(pool);
+    const correos = [];
+    const erroresCorreo = [];
     const app = createApp({
-      users: createUserRepository(pool),
-      solicitudStorage: createSolicitudRepository(pool),
+      users,
+      solicitudStorage: createSolicitudRepository(pool, {
+        sendDecisionNotice: createDecisionMail({
+          users,
+          sendMail: async correo => correos.push(correo),
+          logError: () => erroresCorreo.push('Error al enviar el aviso'),
+        }),
+      }),
       sessionMiddleware: createSessionMiddleware(pool, 'secreto-ficticio-revision-mas-de-32-caracteres'),
     });
 
@@ -225,6 +235,13 @@ test('SCRUM-145: revisión de solicitudes por Conserjería con PostgreSQL real',
       assert.equal(aviso.tipo, 'SOLICITUD_VALIDADA');
       assert.equal(aviso.detalle, 'Recoger en Conserjería de 9:00 a 14:00 con el DNI.');
       assert.equal(aviso.leida, false);
+      assert.equal(correos.length, 1);
+      assert.equal(correos[0].email, 'persona@example.com');
+      assert.ok(correos[0].text.includes(ids.s1));
+      assert.ok(correos[0].text.includes('Resultado: Validada'));
+      assert.ok(correos[0].text.includes('Fecha de la decisión:'));
+      assert.ok(correos[0].text.includes(guardada.instrucciones_recogida));
+      assert.ok(!correos[0].text.includes('Justificación privada'));
 
       // AC-03: no cambian los datos del Usuario ni los rasgos privados; el hallazgo sigue Activo.
       const usuarioDespues = (await pool.query('SELECT * FROM usuarios WHERE id = $1', [ids.persona])).rows[0];
@@ -248,6 +265,7 @@ test('SCRUM-145: revisión de solicitudes por Conserjería con PostgreSQL real',
       assert.equal((await solicitud(ids.s1)).estado, 'Validada');
       assert.equal((await decisiones(ids.s1)).length, 1);
       assert.equal((await notificaciones(ids.s1)).length, 1);
+      assert.equal(correos.filter(correo => correo.text.includes(ids.s1)).length, 1);
 
       // Ni siquiera directamente en la base de datos se puede registrar otra decisión.
       await assert.rejects(pool.query(
@@ -288,6 +306,11 @@ test('SCRUM-145: revisión de solicitudes por Conserjería con PostgreSQL real',
       const [aviso] = await notificaciones(ids.s3);
       assert.equal(aviso.usuario_id, ids.persona);
       assert.equal(aviso.tipo, 'SOLICITUD_RECHAZADA');
+      const [correoRechazo] = correos.filter(correo => correo.text.includes(ids.s3));
+      assert.equal(correoRechazo.email, 'persona@example.com');
+      assert.ok(correoRechazo.text.includes('Resultado: Rechazada'));
+      assert.ok(correoRechazo.text.includes('Las llaves descritas no coinciden.'));
+      assert.deepEqual(erroresCorreo, []);
       assert.equal(aviso.detalle, 'Las llaves descritas no coinciden.');
 
       const propia = await persona.get(`/api/solicitudes/${ids.s3}`);
@@ -327,6 +350,9 @@ test('SCRUM-145: revisión de solicitudes por Conserjería con PostgreSQL real',
       const [aviso] = await notificaciones(ids.s2);
       assert.equal(aviso.usuario_id, ids.segunda);
       assert.equal(aviso.tipo, 'SOLICITUD_RECHAZADA');
+      const [correoAutomatico] = correos.filter(correo => correo.text.includes(ids.s2));
+      assert.equal(correoAutomatico.email, 'segunda@example.com');
+      assert.ok(correoAutomatico.text.includes(MOTIVO_HALLAZGO_ENTREGADO));
 
       assert.equal((await post(conserjeA, `/${ids.s1}/entrega`)).status, 409);
       assert.deepEqual((await conserjeA.get(`${BASE}?estado=Validada`)).body.solicitudes, []);

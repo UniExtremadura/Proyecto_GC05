@@ -96,7 +96,7 @@ async function bloquearSolicitud(client, solicitudId, facultadId) {
 }
 
 /** Cambia el estado, guarda la trazabilidad (AC-08) y el aviso al Usuario (AC-07). */
-async function registrarDecision(client, { solicitud, conserjeId, estado, texto }) {
+async function registrarDecision(client, avisos, { solicitud, conserjeId, estado, texto }) {
   const { rows: [actualizada] } = await client.query(
     `UPDATE solicitudes_recuperacion
         SET estado = $2,
@@ -135,24 +135,30 @@ async function registrarDecision(client, { solicitud, conserjeId, estado, texto 
     [randomUUID(), solicitud.solicitante_id, solicitud.id, tipo, mensaje, texto],
   );
 
+  avisos.push({ solicitanteId: solicitud.solicitante_id, decision: actualizada });
   return actualizada;
 }
 
-export function createSolicitudRepository(pool) {
+export function createSolicitudRepository(pool, { sendDecisionNotice } = {}) {
   async function transaction(work) {
     if (!pool) throw new SolicitudError(503, REVISION_NO_DISPONIBLE);
     const client = await pool.connect();
+    const avisos = [];
+    let result;
     try {
       await client.query('BEGIN');
-      const result = await work(client);
+      result = await work(client, avisos);
       await client.query('COMMIT');
-      return result;
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {});
       throw error;
     } finally {
       client.release();
     }
+    if (sendDecisionNotice) {
+      for (const aviso of avisos) await sendDecisionNotice(aviso);
+    }
+    return result;
   }
 
   return {
@@ -193,7 +199,7 @@ export function createSolicitudRepository(pool) {
 
     // SCRUM-145 / US-011-AC-04 a AC-08 y AC-10: validar o rechazar una solicitud Pendiente.
     async decide(userId, solicitudId, { estado, texto }) {
-      return transaction(async client => {
+      return transaction(async (client, avisos) => {
         const facultadId = await facultadDelConserje(client, userId, { lock: true });
         const { hallazgo, solicitud } = await bloquearSolicitud(client, solicitudId, facultadId);
 
@@ -215,13 +221,13 @@ export function createSolicitudRepository(pool) {
           }
         }
 
-        return registrarDecision(client, { solicitud, conserjeId: userId, estado, texto });
+        return registrarDecision(client, avisos, { solicitud, conserjeId: userId, estado, texto });
       });
     },
 
     // SCRUM-145 / US-011-AC-04: el hallazgo pasa a Devuelto al completar la entrega.
     async deliver(userId, solicitudId) {
-      return transaction(async client => {
+      return transaction(async (client, avisos) => {
         const facultadId = await facultadDelConserje(client, userId, { lock: true });
         const { hallazgo, solicitud } = await bloquearSolicitud(client, solicitudId, facultadId);
 
@@ -253,7 +259,7 @@ export function createSolicitudRepository(pool) {
           [hallazgo.id],
         );
         for (const pendiente of pendientes) {
-          await registrarDecision(client, {
+          await registrarDecision(client, avisos, {
             solicitud: pendiente,
             conserjeId: userId,
             estado: 'Rechazada',
