@@ -1,4 +1,6 @@
 import { cuentaController } from './controllers/cuentas.js';
+import { conserjeController } from './controllers/conserjes.js';
+import { createConserjeService } from './services/conserjes.js';
 import { createCuentaService, CuentaError } from './services/cuentas.js';
 import express from 'express';
 import helmet from 'helmet';
@@ -52,6 +54,7 @@ export function createApp({
   avisoStorage = createAvisoRepository(),
   catalogoStorage = createCatalogoRepository(),
   cuentaStorage,
+  conserjeStorage,
   solicitudStorage = createSolicitudRepository(),
   avisoLimit = 30,
   recoveryLimit = 30,
@@ -377,6 +380,37 @@ export function createApp({
     requireJson,
     express.json({ limit: '16kb', strict: true }),
     cuentas.setRol,
+  );
+
+
+  // SCRUM-143 / US-025: asignaciones de Conserjes a facultades.
+  const conserjes = conserjeController(
+    createConserjeService(conserjeStorage),
+  );
+
+  app.get(
+    '/api/admin/conserjes',
+    authenticated,
+    requireAdministrador,
+    conserjes.list,
+  );
+
+  app.put(
+    '/api/admin/cuentas/:id/asignacion',
+    authenticated,
+    requireAdministrador,
+    requireSameOrigin,
+    requireJson,
+    express.json({ limit: '16kb', strict: true }),
+    conserjes.assign,
+  );
+
+  app.delete(
+    '/api/admin/cuentas/:id/asignacion',
+    authenticated,
+    requireAdministrador,
+    requireSameOrigin,
+    conserjes.revoke,
   );
 
   const solicitudes = createSolicitudService(solicitudStorage);
