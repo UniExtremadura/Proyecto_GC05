@@ -67,17 +67,19 @@ const consultaMessages = {
   503: 'La consulta de solicitudes no está disponible en este momento.',
 };
 
-async function getJson(path, key) {
+async function getJson(path, key, options = {}, errorMessages = consultaMessages) {
   let response;
   try {
-    response = await fetch(path, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    response = await fetch(path, { credentials: 'same-origin', headers: { Accept: 'application/json' }, ...options });
   } catch {
     throw new SolicitudApiError(0, 'No se pudo conectar con el servidor. Comprueba la conexión.');
   }
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new SolicitudApiError(response.status, consultaMessages[response.status] || 'No se han podido cargar las solicitudes.');
+    const message = errorMessages === revisionMessages && [400, 409].includes(response.status)
+      && typeof data?.message === 'string' ? data.message : errorMessages[response.status];
+    throw new SolicitudApiError(response.status, message || 'No se han podido cargar las solicitudes.');
   }
   if (!data?.[key]) throw new SolicitudApiError(response.status, 'La respuesta del servidor no es válida.');
   return data;
@@ -86,3 +88,25 @@ async function getJson(path, key) {
 export const getMisSolicitudes = () => getJson('/api/solicitudes/mias', 'solicitudes');
 
 export const getMiSolicitud = id => getJson(`/api/solicitudes/${encodeURIComponent(id)}`, 'solicitud');
+
+const revisionPath = '/api/conserjeria/solicitudes';
+const revisionMessages = {
+  ...consultaMessages,
+  403: 'Necesitas una cuenta de Conserjería con una facultad activa asignada.',
+  404: 'La solicitud no está disponible en tu facultad.',
+  409: 'La solicitud ya no admite esta operación.',
+};
+
+export const getSolicitudesRevision = estado =>
+  getJson(`${revisionPath}?estado=${encodeURIComponent(estado)}`, 'solicitudes', {}, revisionMessages);
+
+export const getSolicitudRevision = id =>
+  getJson(`${revisionPath}/${encodeURIComponent(id)}`, 'solicitud', {}, revisionMessages);
+
+export function registrarDecision(id, accion, datos) {
+  return getJson(`${revisionPath}/${encodeURIComponent(id)}/${accion}`, 'solicitud', {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(datos),
+  }, revisionMessages);
+}

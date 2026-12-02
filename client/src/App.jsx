@@ -13,6 +13,7 @@ import { FeedAvisosPage } from './FeedAvisosPage.jsx';
 import { CloseNoticesPage } from './CloseNoticesPage.jsx';
 import { MyLostNoticesPage } from './MyLostNoticesPage.jsx';
 import { MyRequestsPage } from './MyRequestsPage.jsx';
+import { ReviewRequestsPage } from './ReviewRequestsPage.jsx';
 import { AdminCatalogosPage } from './AdminCatalogosPage.jsx';
 import { AdminCuentasPage } from './AdminCuentasPage.jsx';
 import { AdminConserjesPage } from './AdminConserjesPage.jsx';
@@ -169,6 +170,10 @@ export function App() {
   // SCRUM-130 / US-019: estado de mis solicitudes de recuperación.
   if (hash === '#mis-solicitudes' && !demo && !accountDisabled) {
     return <MyRequestsPage />;
+  }
+
+  if (hash === '#revisar-solicitudes' && !demo && !accountDisabled) {
+    return <ReviewRequestsPage />;
   }
 
   // SCRUM-132 / US-023: la API comprueba permisos también al abrir esta URL directamente.
