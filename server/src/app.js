@@ -393,6 +393,25 @@ export function createApp({
       res.status(201).json(await solicitudes.create(req.user, req.params.id, req.body));
     });
 
+  // SCRUM-145 / US-011: revisión de solicitudes por Conserjería de la facultad asignada.
+  app.get('/api/conserjeria/solicitudes', authenticated, async (req, res) => {
+    res.json(await solicitudes.listForReview(req.user, req.query));
+  });
+  app.get('/api/conserjeria/solicitudes/:id', authenticated, async (req, res) => {
+    res.json(await solicitudes.getForReview(req.user, req.params.id));
+  });
+  app.post('/api/conserjeria/solicitudes/:id/validacion', authenticated, requireSameOrigin,
+    requireJson, express.json({ limit: '16kb', strict: true }), async (req, res) => {
+      res.json(await solicitudes.validate(req.user, req.params.id, req.body));
+    });
+  app.post('/api/conserjeria/solicitudes/:id/rechazo', authenticated, requireSameOrigin,
+    requireJson, express.json({ limit: '16kb', strict: true }), async (req, res) => {
+      res.json(await solicitudes.reject(req.user, req.params.id, req.body));
+    });
+  app.post('/api/conserjeria/solicitudes/:id/entrega', authenticated, requireSameOrigin, async (req, res) => {
+    res.json(await solicitudes.deliver(req.user, req.params.id));
+  });
+
   app.use('/api', (_req, res) => {
     res.status(404).json({
       message: 'Recurso no encontrado.',
