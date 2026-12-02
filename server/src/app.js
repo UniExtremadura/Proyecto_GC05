@@ -1,3 +1,5 @@
+import { cuentaController } from './controllers/cuentas.js';
+import { createCuentaService, CuentaError } from './services/cuentas.js';
 import express from 'express';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
@@ -22,6 +24,7 @@ import { loginController } from './controllers/login.js';
 import { createProfileService, ProfileError } from './services/profile.js';
 import { profileController } from './controllers/profile.js';
 import { requireAuth } from './security/auth.js';
+import { createAccountNotifications } from './security/accountNotifications.js';
 import { createPasswordService, PasswordError } from './services/password.js';
 import { passwordController } from './controllers/password.js';
 import { RecoveryError } from './services/recovery.js';
@@ -48,6 +51,7 @@ export function createApp({
   hallazgoStorage = createHallazgoRepository(),
   avisoStorage = createAvisoRepository(),
   catalogoStorage = createCatalogoRepository(),
+  cuentaStorage,
   solicitudStorage = createSolicitudRepository(),
   avisoLimit = 30,
   recoveryLimit = 30,
@@ -173,6 +177,8 @@ export function createApp({
 
   // Perfil del usuario autenticado: US-005.
   const authenticated = requireAuth(users);
+  const accountNotifications = createAccountNotifications(users);
+  app.get('/api/auth/notifications', authenticated, accountNotifications.watch);
   const profile = profileController(createProfileService(users));
   const catalogos = catalogoController(catalogoStorage);
   const adminCatalogos = [authenticated, requireAdministrador];
@@ -341,6 +347,38 @@ export function createApp({
     catalogos.setActivo,
   );
   
+  // SCRUM-140 / US-024: administración de cuentas.
+  const cuentas = cuentaController(createCuentaService(cuentaStorage, {
+    onDeactivated: accountNotifications.deactivate,
+  }));
+
+  app.get(
+    '/api/admin/cuentas',
+    authenticated,
+    requireAdministrador,
+    cuentas.list,
+  );
+
+  app.patch(
+    '/api/admin/cuentas/:id/estado',
+    authenticated,
+    requireAdministrador,
+    requireSameOrigin,
+    requireJson,
+    express.json({ limit: '16kb', strict: true }),
+    cuentas.setActivo,
+  );
+
+  app.patch(
+    '/api/admin/cuentas/:id/rol',
+    authenticated,
+    requireAdministrador,
+    requireSameOrigin,
+    requireJson,
+    express.json({ limit: '16kb', strict: true }),
+    cuentas.setRol,
+  );
+
   const solicitudes = createSolicitudService(solicitudStorage);
   // SCRUM-131 / US-019: listado de solicitudes propias.
   app.get('/api/solicitudes/mias', authenticated, async (req, res) => {
@@ -354,6 +392,25 @@ export function createApp({
     requireJson, express.json({ limit: '16kb', strict: true }), async (req, res) => {
       res.status(201).json(await solicitudes.create(req.user, req.params.id, req.body));
     });
+
+  // SCRUM-145 / US-011: revisión de solicitudes por Conserjería de la facultad asignada.
+  app.get('/api/conserjeria/solicitudes', authenticated, async (req, res) => {
+    res.json(await solicitudes.listForReview(req.user, req.query));
+  });
+  app.get('/api/conserjeria/solicitudes/:id', authenticated, async (req, res) => {
+    res.json(await solicitudes.getForReview(req.user, req.params.id));
+  });
+  app.post('/api/conserjeria/solicitudes/:id/validacion', authenticated, requireSameOrigin,
+    requireJson, express.json({ limit: '16kb', strict: true }), async (req, res) => {
+      res.json(await solicitudes.validate(req.user, req.params.id, req.body));
+    });
+  app.post('/api/conserjeria/solicitudes/:id/rechazo', authenticated, requireSameOrigin,
+    requireJson, express.json({ limit: '16kb', strict: true }), async (req, res) => {
+      res.json(await solicitudes.reject(req.user, req.params.id, req.body));
+    });
+  app.post('/api/conserjeria/solicitudes/:id/entrega', authenticated, requireSameOrigin, async (req, res) => {
+    res.json(await solicitudes.deliver(req.user, req.params.id));
+  });
 
   app.use('/api', (_req, res) => {
     res.status(404).json({
@@ -383,10 +440,13 @@ export function createApp({
       error instanceof HallazgoError ||
       error instanceof AvisoError ||
       error instanceof CatalogoError ||
+      error instanceof CuentaError ||
       error instanceof SolicitudError
     ) {
       return res.status(error.status).json({
         message: error.message,
+        ...(error instanceof LoginError && error.code === 'ACCOUNT_DEACTIVATED'
+          ? { code: error.code } : {}),
         ...(error.errors ? { errors: error.errors } : {}),
       });
     }

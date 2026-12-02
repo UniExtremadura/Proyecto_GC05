@@ -1,5 +1,17 @@
 # Lost&Found UEx
 
+Administrar cuentas y roles (US-024: SCRUM-140, API de Ángel; SCRUM-138, frontend):
+
+- Iniciar sesión con una cuenta `ADMINISTRADOR` y pulsar «Gestionar cuentas y roles» en la sección Administración de la portada. URL directa: `/#administrar-cuentas`. La pantalla identifica la cuenta actual con `GET /api/profile/me` y consulta la API protegida; Usuario, Conserje y demostración no tienen acceso administrativo.
+- Listado paginado de 20 cuentas con correo, rol, estado y fecha de alta. Los filtros de correo (completo o parcial), rol y estado se aplican al pulsar «Buscar cuentas». «Limpiar filtros» vuelve al listado completo. La paginación conserva los filtros y se reajusta si un cambio elimina el último resultado de la página.
+- Cada cuenta muestra botones para cambiar rol o activar/desactivar, con confirmación. La cuenta propia se identifica y no puede desactivarse. El servidor protege al último administrador activo; un rechazo se muestra sin anunciar éxito ni perder la selección. Al cambiar el propio rol a Usuario se advierte de la pérdida de acceso y se retiran los controles y los enlaces administrativos al confirmarse.
+- Conforme al backend publicado de SCRUM-140, los roles modificables aquí son Usuario y Administrador. Conserje se puede consultar/filtrar, pero su asignación y revocación pertenecen a US-025; la interfaz lo explica y no intenta cambiar ese rol desde esta API.
+- `client/src/api/cuentas.js` usa la cookie existente: `GET /api/admin/cuentas?pagina=1&limite=20` con filtros opcionales `email`, `rol` y `activo=true|false`; respuesta `{ cuentas: [{ id, email, rol, activo, createdAt }], total, pagina, limite }`. Cambios: `PATCH /api/admin/cuentas/:id/rol` con `{ rol }` y `PATCH /api/admin/cuentas/:id/estado` con `{ activo: boolean }`.
+- Los cambios se reflejan tras confirmación real del servidor y una recarga del listado. Desactivar cierra las sesiones y conserva las publicaciones/historial. 401/403 retiran los datos y controles; 400/409 presentan el motivo del rechazo. No se repiten automáticamente mutaciones ante fallos de red; actualizar el listado antes de volver a intentarlo. No se crean cuentas administrativas, migraciones ni contraseñas nuevas desde esta interfaz.
+- Con la aplicación abierta y conectada, la desactivación administrativa envía un aviso privado en tiempo real (`GET /api/auth/notifications`, SSE). Las pestañas de esa cuenta vuelven a la portada con «Tu cuenta se ha desactivado», eliminan el usuario en memoria y retiran las pantallas privadas. El canal se cierra al salir; un latido cada 15 segundos revalida la cuenta para cubrir cambios externos. No se notifican otras cuentas ni se modifica el estado si falla la desactivación.
+- Si una cuenta desactivada intenta iniciar sesión con su contraseña correcta, recibe 403 con código `ACCOUNT_DEACTIVATED` y el mensaje «Cuenta desactivada, póngase en contacto con su Universidad pertinente». Una contraseña incorrecta o un correo inexistente siguen recibiendo el error de credenciales, sin crear sesión.
+- Pruebas nuevas de administración y desactivación: `client/src/AdminCuentasPage.test.jsx`, `client/src/api/cuentas.test.jsx`, `client/src/AccountDeactivation.test.jsx` y `server/tests/account-notifications.test.js`. Se actualizan las pruebas de inicio de sesión y API de cuentas para comprobar el mensaje de cuenta desactivada. Para limitar la carga del equipo: `npm.cmd test -- --maxWorkers=2`. Se conservan las pruebas de PostgreSQL de Ángel.
+
 Administrar facultades, centros y categorías (US-023: SCRUM-134, API de Ángel; SCRUM-132, interfaz de Marcos):
 
 - Con una sesión de rol `ADMINISTRADOR`, pulsar «Gestionar catálogos» en la portada o abrir `/#administrar-catalogos`. La API comprueba la sesión y los permisos también al entrar directamente; Usuarios, Conserjes y la demostración no tienen acceso a los controles.
@@ -215,3 +227,18 @@ Requiere la migración `012-decisiones-solicitudes.sql` de SCRUM-131 (`npm.cmd r
 - Es de solo lectura: no hay controles para cambiar el estado ni la decisión. Sin solicitudes enlaza a la búsqueda de hallazgos; con 404 indica que la solicitud no existe o no es propia; con 401 ofrece iniciar sesión.
 - Módulo HTTP: `getMisSolicitudes()` y `getMiSolicitud(id)` en `client/src/api/solicitudes.js`.
 - Pruebas: `client/src/MyRequestsPage.test.jsx` y los casos SCRUM-130 de `client/src/api/solicitudes.test.jsx`.
+
+### Revisar y validar solicitudes de recuperación (US-011 / SCRUM-145, API)
+
+Requiere la migración `013-revision-solicitudes.sql` (`npm.cmd run db:migrate`). Añade la trazabilidad de decisiones (`solicitud_decisiones`), los avisos al Usuario (`notificaciones`) y la fecha de decisión de cada solicitud.
+
+Solo puede usarla una cuenta Conserje con una facultad activa asignada (tabla `asignaciones_conserje`). Usuarios y Administradores reciben `403`, igual que un Conserje sin facultad. Una solicitud de otra facultad responde `404`, como si no existiera. Las peticiones que modifican datos exigen el mismo origen y JSON.
+
+- `GET /api/conserjeria/solicitudes`: solicitudes `Pendiente` de hallazgos de la facultad asignada, de la más antigua a la más reciente. Incluye la justificación, el nombre del solicitante y los datos del hallazgo. Con `?estado=Validada` lista las validadas cuyo hallazgo sigue `Activo` (pendientes de entrega).
+- `GET /api/conserjeria/solicitudes/:id`: detalle de una solicitud de la facultad. Incluye además los rasgos privados del hallazgo para compararlos con la justificación. Estos datos nunca aparecen en vistas públicas.
+- `POST /api/conserjeria/solicitudes/:id/validacion`, JSON `{ "instruccionesRecogida": "..." }`: `Pendiente` → `Validada`. El hallazgo tiene que seguir `Activo` y no puede haber otra solicitud validada para él.
+- `POST /api/conserjeria/solicitudes/:id/rechazo`, JSON `{ "motivo": "..." }`: `Pendiente` → `Rechazada`. El motivo es obligatorio.
+- `POST /api/conserjeria/solicitudes/:id/entrega` (sin cuerpo): registra que el objeto se ha entregado a la persona con la solicitud validada. El hallazgo pasa a `Devuelto` y queda en su historial. Las demás solicitudes `Pendiente` de ese hallazgo se rechazan con un motivo explicativo.
+- Los textos deben tener entre 1 y 2000 caracteres y solo se admite el campo indicado; si no, la API responde `400` sin modificar nada. Una solicitud que ya no está `Pendiente` responde `409`: no hay una segunda decisión ni se vuelve a `Pendiente`, tampoco con peticiones simultáneas.
+- Cada decisión se guarda en una sola transacción. Incluye el estado de la solicitud, la traza (solicitud, conserje, fecha, estado anterior, estado nuevo y motivo) y un aviso en `notificaciones` para el Usuario, con el resultado y el motivo o las instrucciones de recogida. Revisar no modifica los datos del Usuario ni los rasgos privados del hallazgo. El Usuario ve el resultado en `#mis-solicitudes` (US-019).
+- Pruebas: `server/tests/revision-solicitudes.test.js` (API, con `npm test`) y `server/tests/revision-solicitudes.postgres.test.js` (PostgreSQL real, con `npm run test:db`).

@@ -24,6 +24,7 @@ try {
     '010-cierre-avisos.sql',
     '011-solicitudes-recuperacion.sql',
     '012-decisiones-solicitudes.sql',
+    '013-revision-solicitudes.sql',
   ];
 
   for (const filename of migrations) {
