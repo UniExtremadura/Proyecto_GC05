@@ -1,3 +1,4 @@
+import { puedeGestionarFacultad } from '../security/facultades.js';
 import {
   validateBusqueda,
   validateHallazgo,
@@ -200,6 +201,18 @@ export function createHallazgoService(storage) {
       const { errors, value } = validateHallazgo(data);
       if (Object.keys(errors).length) throw new HallazgoError(400, 'Revisa los datos del hallazgo.', errors);
       const current = await context(userId);
+
+      // SCRUM-143 / US-025: distinguir autorizacion de validacion.
+      if (
+        current.ambito?.rol === 'CONSERJE' &&
+        !puedeGestionarFacultad(current.ambito, value.facultadId)
+      ) {
+        throw new HallazgoError(
+          403,
+          'Solo puedes publicar hallazgos en tu facultad asignada.',
+        );
+      }
+
       if (!active(current.facultades).some(item => item.id === value.facultadId)) {
         throw new HallazgoError(400, 'Selecciona una facultad activa.', { facultadId: 'La facultad no existe o está inactiva.' });
       }

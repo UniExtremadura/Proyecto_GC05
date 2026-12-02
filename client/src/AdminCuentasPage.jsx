@@ -190,7 +190,7 @@ export function AdminCuentasPage({ onAccountChange }) {
                 <button type="button" className="secondary" onClick={() => loadList(filters, list.pagina)}>Actualizar listado</button></div>
             </fieldset>
           </form>
-          <p className="help">El rol Conserje se asigna y revoca desde la gestión de asignaciones de facultades.</p>
+          <p className="help">El rol Conserje se asigna y revoca desde la <a href="#administrar-conserjes">gestión de asignaciones de facultades</a>.</p>
         </>}
         {status === 'loading' && <p role="status">Cargando cuentas…</p>}
         {status === 'ready' && <>
