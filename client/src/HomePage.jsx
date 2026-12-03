@@ -175,6 +175,13 @@ export function HomePage({
         ))}
       </section>
 
+      {user?.rol === 'CONSERJE' && !demo && (
+        <section className="card catalogo-home" aria-labelledby="conserjeria-home-title">
+          <h2 id="conserjeria-home-title">Conserjería</h2>
+          <a className="button-link" href="#revisar-solicitudes">Revisar solicitudes de recuperación</a>
+        </section>
+      )}
+
       {user?.rol === 'ADMINISTRADOR' && !demo && (
         <section className="card catalogo-home" aria-labelledby="admin-home-title">
           <h2 id="admin-home-title">Administración</h2>

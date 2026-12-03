@@ -196,6 +196,21 @@ Requiere la migración `012-decisiones-solicitudes.sql` de SCRUM-131 (`npm.cmd r
 - Módulo HTTP: `getMisSolicitudes()` y `getMiSolicitud(id)` en `client/src/api/solicitudes.js`.
 - Pruebas: `client/src/MyRequestsPage.test.jsx` y los casos SCRUM-130 de `client/src/api/solicitudes.test.jsx`.
 
+### Revisar y validar solicitudes de recuperación (US-011 / SCRUM-145, API)
+
+Requiere la migración `013-revision-solicitudes.sql` (`npm.cmd run db:migrate`). Añade la trazabilidad de decisiones (`solicitud_decisiones`), los avisos al Usuario (`notificaciones`) y la fecha de decisión de cada solicitud.
+
+Solo puede usarla una cuenta Conserje con una facultad activa asignada (tabla `asignaciones_conserje`). Usuarios y Administradores reciben `403`, igual que un Conserje sin facultad. Una solicitud de otra facultad responde `404`, como si no existiera. Las peticiones que modifican datos exigen el mismo origen y JSON.
+
+- `GET /api/conserjeria/solicitudes`: solicitudes `Pendiente` de hallazgos de la facultad asignada, de la más antigua a la más reciente. Incluye la justificación, el nombre del solicitante y los datos del hallazgo. Con `?estado=Validada` lista las validadas cuyo hallazgo sigue `Activo` (pendientes de entrega).
+- `GET /api/conserjeria/solicitudes/:id`: detalle de una solicitud de la facultad. Incluye además los rasgos privados del hallazgo para compararlos con la justificación. Estos datos nunca aparecen en vistas públicas.
+- `POST /api/conserjeria/solicitudes/:id/validacion`, JSON `{ "instruccionesRecogida": "..." }`: `Pendiente` → `Validada`. El hallazgo tiene que seguir `Activo` y no puede haber otra solicitud validada para él.
+- `POST /api/conserjeria/solicitudes/:id/rechazo`, JSON `{ "motivo": "..." }`: `Pendiente` → `Rechazada`. El motivo es obligatorio.
+- `POST /api/conserjeria/solicitudes/:id/entrega` (sin cuerpo): registra que el objeto se ha entregado a la persona con la solicitud validada. El hallazgo pasa a `Devuelto` y queda en su historial. Las demás solicitudes `Pendiente` de ese hallazgo se rechazan con un motivo explicativo.
+- Panel de Conserjería (SCRUM-76): en la portada, pulsar «Revisar solicitudes de recuperación» (`/#revisar-solicitudes`). Permite consultar las pendientes de la facultad asignada, comparar la justificación y los rasgos privados en el detalle, y validar con instrucciones de recogida o rechazar con motivo.
+- Los textos deben tener entre 1 y 2000 caracteres y solo se admite el campo indicado; si no, la API responde `400` sin modificar nada. Una solicitud que ya no está `Pendiente` responde `409`: no hay una segunda decisión ni se vuelve a `Pendiente`, tampoco con peticiones simultáneas.
+- Cada decisión se guarda en una sola transacción. Incluye el estado de la solicitud, la traza (solicitud, conserje, fecha, estado anterior, estado nuevo y motivo) y un aviso en `notificaciones` para el Usuario, con el resultado y el motivo o las instrucciones de recogida. Revisar no modifica los datos del Usuario ni los rasgos privados del hallazgo. El Usuario ve el resultado en `#mis-solicitudes` (US-019).
+- Pruebas: `server/tests/revision-solicitudes.test.js` (API, con `npm test`) y `server/tests/revision-solicitudes.postgres.test.js` (PostgreSQL real, con `npm run test:db`).
 ### Asignar Conserjes a facultades (US-025 / SCRUM-143)
 
 API administrativa para conceder y revocar el rol Conserje,
