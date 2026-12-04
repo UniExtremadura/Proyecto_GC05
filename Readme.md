@@ -165,6 +165,38 @@ Recuperación de contraseña (SCRUM-43, API; SCRUM-94, pantallas React):
 - Al abrirlo se comprueba su vigencia con `POST /api/auth/validate-reset-token`, JSON `{ "token": "token-del-correo" }`. Si ha caducado, se ha sustituido o se ha usado, se muestra «Enlace expirado o no válido» sin mostrar el formulario. Esta consulta no consume el enlace; al guardar la contraseña se vuelve a validar dentro de la transacción.
 - La prueba `server/tests/recovery.postgres.test.js` verifica el servidor con PostgreSQL y un buzón SMTP efímero, sin necesitar Docker ni enviar mensajes reales. Las pruebas de `client/src/RecoveryForms.test.jsx` verifican las pantallas y el contrato HTTP.
 
+### Servicio de correo reutilizable (US-020 / SCRUM-137)
+
+- Servicio compartido: `server/src/services/mail.js`.
+- Reutiliza Nodemailer y el servidor SMTP local Mailpit.
+- Utiliza `SMTP_TEST_PORT` (1025 por defecto) y se conecta exclusivamente a `127.0.0.1`.
+- Arrancar el buzón con `docker compose up -d mail` y consultar los mensajes en `http://localhost:8025`.
+- No envía correos reales a Internet. Configuración exclusiva de pruebas locales.
+
+Ejemplo de uso desde el servidor para SCRUM-70:
+
+```javascript
+import { createMailer } from './services/mail.js';
+
+const sendMail = createMailer({
+  port: process.env.SMTP_TEST_PORT ?? 1025,
+});
+
+await sendMail({
+  email: 'usuario@example.com',
+  subject: 'Resultado de solicitud',
+  text: 'Tu solicitud ha sido validada.',
+});
+```
+
+- Adaptar la ruta de importación a la ubicación del módulo consumidor.
+- El destinatario debe obtenerse de la cuenta solicitante, no de datos arbitrarios de la petición.
+- El servicio propaga los errores SMTP al consumidor y no garantiza la lectura del mensaje.
+- La generación, persistencia y control de duplicados de las notificaciones corresponden a SCRUM-70.
+- No incluir información justificativa privada ni datos de otros usuarios.
+- La recuperación de contraseñas reutiliza este mismo servicio.
+- Pruebas: `server/tests/mail.test.js` y `server/tests/recovery-mail.test.js`.
+
 ### Crear solicitudes de recuperación (US-018 / SCRUM-64)
 
 Aplica la migración `011-solicitudes-recuperacion.sql` con `npm.cmd run db:migrate`.
