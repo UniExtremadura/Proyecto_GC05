@@ -13,8 +13,10 @@ import { FeedAvisosPage } from './FeedAvisosPage.jsx';
 import { CloseNoticesPage } from './CloseNoticesPage.jsx';
 import { MyLostNoticesPage } from './MyLostNoticesPage.jsx';
 import { MyRequestsPage } from './MyRequestsPage.jsx';
+import { ReviewRequestsPage } from './ReviewRequestsPage.jsx';
 import { AdminCatalogosPage } from './AdminCatalogosPage.jsx';
 import { AdminCuentasPage } from './AdminCuentasPage.jsx';
+import { AdminConserjesPage } from './AdminConserjesPage.jsx';
 import { ACCOUNT_DEACTIVATED_MESSAGE } from './api/login.js';
 
 const PUBLIC_HASHES = new Set(['', '#portada', '#registro', '#inicio-sesion', '#recuperar-contrasena']);
@@ -170,6 +172,10 @@ export function App() {
     return <MyRequestsPage />;
   }
 
+  if (hash === '#revisar-solicitudes' && !demo && !accountDisabled) {
+    return <ReviewRequestsPage />;
+  }
+
   // SCRUM-132 / US-023: la API comprueba permisos también al abrir esta URL directamente.
   if (hash === '#administrar-catalogos' && !demo && !accountDisabled) {
     return <AdminCatalogosPage />;
@@ -178,6 +184,11 @@ export function App() {
   // SCRUM-138 / US-024: identificación y permisos se comprueban con la sesión real.
   if (hash === '#administrar-cuentas' && !demo && !accountDisabled) {
     return <AdminCuentasPage onAccountChange={setUser} />;
+  }
+
+  // SCRUM-73 / US-025: la API comprueba otra vez que quien entra es administrador.
+  if (hash === '#administrar-conserjes' && !demo && !accountDisabled) {
+    return <AdminConserjesPage onAccountChange={setUser} />;
   }
 
   // Portada pública o pantalla del usuario autenticado.
