@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { HallazgoError } from '../services/hallazgos.js';
+import { getAmbitoCuenta, puedeGestionarFacultad } from '../security/facultades.js';
 
 /** SCRUM-105. Almacenamiento de hallazgos, rasgos privados y fotos en PostgreSQL.
  * Cualquier cuenta activa puede publicar (SCRUM-103); la tabla asignaciones_conserje
@@ -136,9 +137,22 @@ export function createHallazgoRepository(pool) {
       try {
         await client.query('BEGIN');
 
+        const ambito = await getAmbitoCuenta(
+          client,
+          userId,
+          { lock: true },
+        );
+
+        if (!ambito) {
+          throw new HallazgoError(
+            403,
+            'Tu cuenta no puede gestionar hallazgos.',
+          );
+        }
+
         // Bloquear el hallazgo para evitar modificaciones simultáneas.
         const { rows } = await client.query(
-          `SELECT estado
+          `SELECT estado, facultad_id
           FROM hallazgos
           WHERE id = $1 AND autor_id = $2
           FOR UPDATE`,
@@ -147,6 +161,27 @@ export function createHallazgoRepository(pool) {
 
         if (!rows.length) {
           throw new HallazgoError(404, 'Hallazgo no encontrado.');
+        }
+
+        if (!puedeGestionarFacultad(
+          ambito,
+          rows[0].facultad_id,
+        )) {
+          throw new HallazgoError(
+            403,
+            'Solo puedes gestionar hallazgos de tu facultad asignada.',
+          );
+        }
+
+        if ('facultadId' in changes &&
+            !puedeGestionarFacultad(
+              ambito,
+              changes.facultadId,
+            )) {
+          throw new HallazgoError(
+            403,
+            'No puedes trasladar un hallazgo fuera de tu facultad asignada.',
+          );
         }
 
         if (rows[0].estado !== 'Activo') {
@@ -232,8 +267,21 @@ export function createHallazgoRepository(pool) {
       try {
         await client.query('BEGIN');
 
+        const ambito = await getAmbitoCuenta(
+          client,
+          userId,
+          { lock: true },
+        );
+
+        if (!ambito) {
+          throw new HallazgoError(
+            403,
+            'Tu cuenta no puede gestionar hallazgos.',
+          );
+        }
+
         const { rows } = await client.query(
-          `SELECT estado
+          `SELECT estado, facultad_id
           FROM hallazgos
           WHERE id = $1 AND autor_id = $2
           FOR UPDATE`,
@@ -242,6 +290,16 @@ export function createHallazgoRepository(pool) {
 
         if (!rows.length) {
           throw new HallazgoError(404, 'Hallazgo no encontrado.');
+        }
+
+        if (!puedeGestionarFacultad(
+          ambito,
+          rows[0].facultad_id,
+        )) {
+          throw new HallazgoError(
+            403,
+            'Solo puedes gestionar hallazgos de tu facultad asignada.',
+          );
         }
 
         const estadoAnterior = rows[0].estado;
@@ -342,11 +400,19 @@ export function createHallazgoRepository(pool) {
     },
 
     async getPublicationContext(userId) {
-      const { rowCount } = await pool.query('SELECT 1 FROM usuarios WHERE id = $1 AND activo', [userId]);
-      if (!rowCount) return null;
-      const { rows: facultades } = await pool.query('SELECT id, nombre, activo FROM facultades WHERE activo ORDER BY nombre');
+      const ambito = await getAmbitoCuenta(pool, userId);
+
+      if (!ambito) return null;
+
+      const { rows: opciones } = await pool.query(
+        'SELECT id, nombre, activo FROM facultades WHERE activo ORDER BY nombre',
+      );
+
+      const facultades = opciones.filter(
+        facultad => puedeGestionarFacultad(ambito, facultad.id),
+      );
       const { rows: categorias } = await pool.query('SELECT id, nombre, activo FROM categorias WHERE activo ORDER BY nombre');
-      return { facultades, categorias };
+      return { facultades, categorias, ambito };
     },
 
     /** Guarda TODO o NADA: hallazgo, rasgos privados y fotos en una única transacción. */
@@ -356,10 +422,25 @@ export function createHallazgoRepository(pool) {
         await client.query('BEGIN');
         // Volver a comprobar cuenta, facultad y categoría dentro de la transacción y
         // bloquearlas frente a cambios simultáneos hasta el COMMIT.
-        const { rowCount: cuenta } = await client.query(
-          'SELECT 1 FROM usuarios WHERE id = $1 AND activo FOR SHARE', [input.autorId],
+        const ambito = await getAmbitoCuenta(
+          client,
+          input.autorId,
+          { lock: true },
         );
-        if (!cuenta) throw new HallazgoError(403, 'Tu cuenta no puede publicar hallazgos.');
+
+        if (!ambito) {
+          throw new HallazgoError(
+            403,
+            'Tu cuenta no puede publicar hallazgos.',
+          );
+        }
+
+        if (!puedeGestionarFacultad(ambito, input.facultadId)) {
+          throw new HallazgoError(
+            403,
+            'Solo puedes publicar hallazgos en tu facultad asignada.',
+          );
+        }
 
         const { rowCount: facultad } = await client.query(
           'SELECT 1 FROM facultades WHERE id = $1 AND activo FOR SHARE', [input.facultadId],

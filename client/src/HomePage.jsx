@@ -26,6 +26,7 @@ export function HomePage({
   onLogout,
   onDemo,
   notice,
+  noticeError = false,
 }) {
   return (
     <main className="home">
@@ -53,7 +54,7 @@ export function HomePage({
       </header>
 
       {notice && (
-        <p className="success" role="status">
+        <p className={noticeError ? 'error' : 'success'} role={noticeError ? 'alert' : 'status'}>
           {notice}
         </p>
       )}
@@ -174,11 +175,20 @@ export function HomePage({
         ))}
       </section>
 
+      {user?.rol === 'CONSERJE' && !demo && (
+        <section className="card catalogo-home" aria-labelledby="conserjeria-home-title">
+          <h2 id="conserjeria-home-title">Conserjería</h2>
+          <a className="button-link" href="#revisar-solicitudes">Revisar solicitudes de recuperación</a>
+        </section>
+      )}
+
       {user?.rol === 'ADMINISTRADOR' && !demo && (
         <section className="card catalogo-home" aria-labelledby="admin-home-title">
           <h2 id="admin-home-title">Administración</h2>
           <p>Gestiona las facultades, centros y categorías disponibles en la plataforma.</p>
           <a className="button-link" href="#administrar-catalogos">Gestionar catálogos</a>
+          <p><a className="button-link" href="#administrar-cuentas">Gestionar cuentas y roles</a></p>
+          <p><a className="button-link" href="#administrar-conserjes">Asignar Conserjes a facultades</a></p>
         </section>
       )}
 

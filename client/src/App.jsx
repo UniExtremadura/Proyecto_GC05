@@ -13,7 +13,13 @@ import { FeedAvisosPage } from './FeedAvisosPage.jsx';
 import { CloseNoticesPage } from './CloseNoticesPage.jsx';
 import { MyLostNoticesPage } from './MyLostNoticesPage.jsx';
 import { MyRequestsPage } from './MyRequestsPage.jsx';
+import { ReviewRequestsPage } from './ReviewRequestsPage.jsx';
 import { AdminCatalogosPage } from './AdminCatalogosPage.jsx';
+import { AdminCuentasPage } from './AdminCuentasPage.jsx';
+import { AdminConserjesPage } from './AdminConserjesPage.jsx';
+import { ACCOUNT_DEACTIVATED_MESSAGE } from './api/login.js';
+
+const PUBLIC_HASHES = new Set(['', '#portada', '#registro', '#inicio-sesion', '#recuperar-contrasena']);
 
 /** Navegación de registro, inicio de sesión, perfil y cierre de sesión. */
 export function App() {
@@ -21,6 +27,33 @@ export function App() {
   const [user, setUser] = useState(null);
   const [demo, setDemo] = useState(false);
   const [notice, setNotice] = useState('');
+  const [accountDisabled, setAccountDisabled] = useState(false);
+  const privateRoute = !PUBLIC_HASHES.has(hash) && !hash.startsWith('#restablecer-contrasena');
+  const watchSession = !demo && !accountDisabled && (!!user || privateRoute);
+
+  useEffect(() => {
+    if (!watchSession || typeof EventSource !== 'function') return;
+    const events = new EventSource('/api/auth/notifications');
+    const deactivated = () => {
+      events.close();
+      setUser(null);
+      setDemo(false);
+      setAccountDisabled(true);
+      setNotice(`Tu cuenta se ha desactivado. ${ACCOUNT_DEACTIVATED_MESSAGE}`);
+      window.history.replaceState(null, '', '#portada');
+      setHash('#portada');
+    };
+    const ended = () => {
+      events.close();
+      setUser(null);
+      setNotice('Tu sesión ha finalizado. Inicia sesión de nuevo.');
+      window.history.replaceState(null, '', '#portada');
+      setHash('#portada');
+    };
+    events.addEventListener('account-deactivated', deactivated);
+    events.addEventListener('session-ended', ended);
+    return () => events.close();
+  }, [watchSession, user?.id]);
 
   useEffect(() => {
     const update = () => setHash(window.location.hash);
@@ -42,6 +75,7 @@ export function App() {
     setUser(account);
     setDemo(false);
     setNotice('');
+    setAccountDisabled(false);
     navigate('#app');
   }
 
@@ -90,57 +124,71 @@ export function App() {
   }
 
   if (!user && hash === '#inicio-sesion') {
-    return <LoginForm onLogin={authenticated} notice={notice} />;
+    return <LoginForm onLogin={authenticated} notice={notice} noticeError={accountDisabled} />;
   }
 
   // Perfil real: el backend comprueba que exista una sesión válida.
   // No se permite consultar el perfil desde la demostración.
-  if (hash === '#perfil' && !demo) {
+  if (hash === '#perfil' && !demo && !accountDisabled) {
     return <ProfilePage />;
   }
 
   // US-008: publicar un hallazgo. El backend exige una sesión válida.
-  if (hash === '#publicar-hallazgo' && !demo) {
+  if (hash === '#publicar-hallazgo' && !demo && !accountDisabled) {
     return <PublishFindingPage />;
   }
 
   // US-010: gestionar los hallazgos propios.
-  if (hash === '#mis-hallazgos' && !demo) {
+  if (hash === '#mis-hallazgos' && !demo && !accountDisabled) {
     return <MyFindingsPage />;
   }
 
   // US-009: buscar hallazgos.
-  if (hash === '#buscar-hallazgos' && !demo) {
+  if (hash === '#buscar-hallazgos' && !demo && !accountDisabled) {
     return <SearchFindingsPage />;
   }
 
   // US-013: publicar un aviso de pérdida.
-  if (hash === '#publicar-aviso' && !demo) {
+  if (hash === '#publicar-aviso' && !demo && !accountDisabled) {
     return <PublishLostNoticePage />;
   }
 
     // SCRUM-57 / US-014: consultar el feed de avisos.
-  if (hash === '#feed-avisos' && !demo) {
+  if (hash === '#feed-avisos' && !demo && !accountDisabled) {
     return <FeedAvisosPage />;
   }
 
-  if (hash === '#cerrar-avisos' && !demo) {
+  if (hash === '#cerrar-avisos' && !demo && !accountDisabled) {
     return <CloseNoticesPage />;
   }
 
   // SCRUM-60 / US-016: mis avisos de pérdida y su edición.
-  if (hash === '#mis-avisos' && !demo) {
+  if (hash === '#mis-avisos' && !demo && !accountDisabled) {
     return <MyLostNoticesPage />;
   }
 
   // SCRUM-130 / US-019: estado de mis solicitudes de recuperación.
-  if (hash === '#mis-solicitudes' && !demo) {
+  if (hash === '#mis-solicitudes' && !demo && !accountDisabled) {
     return <MyRequestsPage />;
   }
 
+  if (hash === '#revisar-solicitudes' && !demo && !accountDisabled) {
+    return <ReviewRequestsPage />;
+  }
+
   // SCRUM-132 / US-023: la API comprueba permisos también al abrir esta URL directamente.
-  if (hash === '#administrar-catalogos' && !demo) {
+  if (hash === '#administrar-catalogos' && !demo && !accountDisabled) {
     return <AdminCatalogosPage />;
+  }
+
+  // SCRUM-138 / US-024: identificación y permisos se comprueban con la sesión real.
+  if (hash === '#administrar-cuentas' && !demo && !accountDisabled) {
+    return <AdminCuentasPage onAccountChange={setUser} />;
+  }
+
+  // SCRUM-73 / US-025: la API comprueba otra vez que quien entra es administrador.
+  if (hash === '#administrar-conserjes' && !demo && !accountDisabled) {
+    return <AdminConserjesPage onAccountChange={setUser} />;
   }
 
   // Portada pública o pantalla del usuario autenticado.
@@ -151,6 +199,7 @@ export function App() {
       onLogout={closed}
       onDemo={!user && import.meta.env.DEV ? preview : undefined}
       notice={notice}
+      noticeError={accountDisabled}
     />
   );
 }

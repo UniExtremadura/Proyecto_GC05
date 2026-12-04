@@ -122,7 +122,7 @@ describe('US-002: contrato de inicio de sesión', () => {
     });
   });
 
-  it('401 para una cuenta desactivada', async () => {
+  it('403 específico para una cuenta desactivada con contraseña correcta', async () => {
     const { app, email, password } = await fixture({
       activo: false,
     });
@@ -131,10 +131,19 @@ describe('US-002: contrato de inicio de sesión', () => {
       .post('/api/auth/login')
       .send({ email, password });
 
-    expect(result.status).toBe(401);
+    expect(result.status).toBe(403);
     expect(result.body).toEqual({
-      message: 'Correo o contraseña incorrectos.',
+      message: 'Cuenta desactivada, póngase en contacto con su Universidad pertinente.',
+      code: 'ACCOUNT_DEACTIVATED',
     });
+    expect(result.headers['set-cookie']).toBeUndefined();
+  });
+
+  it('una contraseña incorrecta de cuenta desactivada sigue siendo un error de credenciales', async () => {
+    const { app, email } = await fixture({ activo: false });
+    const result = await request(app).post('/api/auth/login').send({ email, password: 'Incorrecta123' });
+    expect(result.status).toBe(401);
+    expect(result.body).toEqual({ message: 'Correo o contraseña incorrectos.' });
   });
 
   it('401 para una cuenta sin contraseña local', async () => {

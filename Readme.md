@@ -1,5 +1,17 @@
 # Lost&Found UEx
 
+Administrar cuentas y roles (US-024: SCRUM-140, API de Ángel; SCRUM-138, frontend):
+
+- Iniciar sesión con una cuenta `ADMINISTRADOR` y pulsar «Gestionar cuentas y roles» en la sección Administración de la portada. URL directa: `/#administrar-cuentas`. La pantalla identifica la cuenta actual con `GET /api/profile/me` y consulta la API protegida; Usuario, Conserje y demostración no tienen acceso administrativo.
+- Listado paginado de 20 cuentas con correo, rol, estado y fecha de alta. Los filtros de correo (completo o parcial), rol y estado se aplican al pulsar «Buscar cuentas». «Limpiar filtros» vuelve al listado completo. La paginación conserva los filtros y se reajusta si un cambio elimina el último resultado de la página.
+- Cada cuenta muestra botones para cambiar rol o activar/desactivar, con confirmación. La cuenta propia se identifica y no puede desactivarse. El servidor protege al último administrador activo; un rechazo se muestra sin anunciar éxito ni perder la selección. Al cambiar el propio rol a Usuario se advierte de la pérdida de acceso y se retiran los controles y los enlaces administrativos al confirmarse.
+- Conforme al backend publicado de SCRUM-140, los roles modificables aquí son Usuario y Administrador. Conserje se puede consultar/filtrar, pero su asignación y revocación pertenecen a US-025; la interfaz lo explica y no intenta cambiar ese rol desde esta API.
+- `client/src/api/cuentas.js` usa la cookie existente: `GET /api/admin/cuentas?pagina=1&limite=20` con filtros opcionales `email`, `rol` y `activo=true|false`; respuesta `{ cuentas: [{ id, email, rol, activo, createdAt }], total, pagina, limite }`. Cambios: `PATCH /api/admin/cuentas/:id/rol` con `{ rol }` y `PATCH /api/admin/cuentas/:id/estado` con `{ activo: boolean }`.
+- Los cambios se reflejan tras confirmación real del servidor y una recarga del listado. Desactivar cierra las sesiones y conserva las publicaciones/historial. 401/403 retiran los datos y controles; 400/409 presentan el motivo del rechazo. No se repiten automáticamente mutaciones ante fallos de red; actualizar el listado antes de volver a intentarlo. No se crean cuentas administrativas, migraciones ni contraseñas nuevas desde esta interfaz.
+- Con la aplicación abierta y conectada, la desactivación administrativa envía un aviso privado en tiempo real (`GET /api/auth/notifications`, SSE). Las pestañas de esa cuenta vuelven a la portada con «Tu cuenta se ha desactivado», eliminan el usuario en memoria y retiran las pantallas privadas. El canal se cierra al salir; un latido cada 15 segundos revalida la cuenta para cubrir cambios externos. No se notifican otras cuentas ni se modifica el estado si falla la desactivación.
+- Si una cuenta desactivada intenta iniciar sesión con su contraseña correcta, recibe 403 con código `ACCOUNT_DEACTIVATED` y el mensaje «Cuenta desactivada, póngase en contacto con su Universidad pertinente». Una contraseña incorrecta o un correo inexistente siguen recibiendo el error de credenciales, sin crear sesión.
+- Pruebas nuevas de administración y desactivación: `client/src/AdminCuentasPage.test.jsx`, `client/src/api/cuentas.test.jsx`, `client/src/AccountDeactivation.test.jsx` y `server/tests/account-notifications.test.js`. Se actualizan las pruebas de inicio de sesión y API de cuentas para comprobar el mensaje de cuenta desactivada. Para limitar la carga del equipo: `npm.cmd test -- --maxWorkers=2`. Se conservan las pruebas de PostgreSQL de Ángel.
+
 Administrar facultades, centros y categorías (US-023: SCRUM-134, API de Ángel; SCRUM-132, interfaz de Marcos):
 
 - Con una sesión de rol `ADMINISTRADOR`, pulsar «Gestionar catálogos» en la portada o abrir `/#administrar-catalogos`. La API comprueba la sesión y los permisos también al entrar directamente; Usuarios, Conserjes y la demostración no tienen acceso a los controles.
@@ -153,6 +165,38 @@ Recuperación de contraseña (SCRUM-43, API; SCRUM-94, pantallas React):
 - Al abrirlo se comprueba su vigencia con `POST /api/auth/validate-reset-token`, JSON `{ "token": "token-del-correo" }`. Si ha caducado, se ha sustituido o se ha usado, se muestra «Enlace expirado o no válido» sin mostrar el formulario. Esta consulta no consume el enlace; al guardar la contraseña se vuelve a validar dentro de la transacción.
 - La prueba `server/tests/recovery.postgres.test.js` verifica el servidor con PostgreSQL y un buzón SMTP efímero, sin necesitar Docker ni enviar mensajes reales. Las pruebas de `client/src/RecoveryForms.test.jsx` verifican las pantallas y el contrato HTTP.
 
+### Servicio de correo reutilizable (US-020 / SCRUM-137)
+
+- Servicio compartido: `server/src/services/mail.js`.
+- Reutiliza Nodemailer y el servidor SMTP local Mailpit.
+- Utiliza `SMTP_TEST_PORT` (1025 por defecto) y se conecta exclusivamente a `127.0.0.1`.
+- Arrancar el buzón con `docker compose up -d mail` y consultar los mensajes en `http://localhost:8025`.
+- No envía correos reales a Internet. Configuración exclusiva de pruebas locales.
+
+Ejemplo de uso desde el servidor para SCRUM-70:
+
+```javascript
+import { createMailer } from './services/mail.js';
+
+const sendMail = createMailer({
+  port: process.env.SMTP_TEST_PORT ?? 1025,
+});
+
+await sendMail({
+  email: 'usuario@example.com',
+  subject: 'Resultado de solicitud',
+  text: 'Tu solicitud ha sido validada.',
+});
+```
+
+- Adaptar la ruta de importación a la ubicación del módulo consumidor.
+- El destinatario debe obtenerse de la cuenta solicitante, no de datos arbitrarios de la petición.
+- El servicio propaga los errores SMTP al consumidor y no garantiza la lectura del mensaje.
+- La generación, persistencia y control de duplicados de las notificaciones corresponden a SCRUM-70.
+- No incluir información justificativa privada ni datos de otros usuarios.
+- La recuperación de contraseñas reutiliza este mismo servicio.
+- Pruebas: `server/tests/mail.test.js` y `server/tests/recovery-mail.test.js`.
+
 ### Crear solicitudes de recuperación (US-018 / SCRUM-64)
 
 Aplica la migración `011-solicitudes-recuperacion.sql` con `npm.cmd run db:migrate`.
@@ -183,3 +227,139 @@ Requiere la migración `012-decisiones-solicitudes.sql` de SCRUM-131 (`npm.cmd r
 - Es de solo lectura: no hay controles para cambiar el estado ni la decisión. Sin solicitudes enlaza a la búsqueda de hallazgos; con 404 indica que la solicitud no existe o no es propia; con 401 ofrece iniciar sesión.
 - Módulo HTTP: `getMisSolicitudes()` y `getMiSolicitud(id)` en `client/src/api/solicitudes.js`.
 - Pruebas: `client/src/MyRequestsPage.test.jsx` y los casos SCRUM-130 de `client/src/api/solicitudes.test.jsx`.
+
+### Revisar y validar solicitudes de recuperación (US-011 / SCRUM-145, API)
+
+Requiere la migración `013-revision-solicitudes.sql` (`npm.cmd run db:migrate`). Añade la trazabilidad de decisiones (`solicitud_decisiones`), los avisos al Usuario (`notificaciones`) y la fecha de decisión de cada solicitud.
+
+Solo puede usarla una cuenta Conserje con una facultad activa asignada (tabla `asignaciones_conserje`). Usuarios y Administradores reciben `403`, igual que un Conserje sin facultad. Una solicitud de otra facultad responde `404`, como si no existiera. Las peticiones que modifican datos exigen el mismo origen y JSON.
+
+- `GET /api/conserjeria/solicitudes`: solicitudes `Pendiente` de hallazgos de la facultad asignada, de la más antigua a la más reciente. Incluye la justificación, el nombre del solicitante y los datos del hallazgo. Con `?estado=Validada` lista las validadas cuyo hallazgo sigue `Activo` (pendientes de entrega).
+- `GET /api/conserjeria/solicitudes/:id`: detalle de una solicitud de la facultad. Incluye además los rasgos privados del hallazgo para compararlos con la justificación. Estos datos nunca aparecen en vistas públicas.
+- `POST /api/conserjeria/solicitudes/:id/validacion`, JSON `{ "instruccionesRecogida": "..." }`: `Pendiente` → `Validada`. El hallazgo tiene que seguir `Activo` y no puede haber otra solicitud validada para él.
+- `POST /api/conserjeria/solicitudes/:id/rechazo`, JSON `{ "motivo": "..." }`: `Pendiente` → `Rechazada`. El motivo es obligatorio.
+- `POST /api/conserjeria/solicitudes/:id/entrega` (sin cuerpo): registra que el objeto se ha entregado a la persona con la solicitud validada. El hallazgo pasa a `Devuelto` y queda en su historial. Las demás solicitudes `Pendiente` de ese hallazgo se rechazan con un motivo explicativo.
+- Panel de Conserjería (SCRUM-76): en la portada, pulsar «Revisar solicitudes de recuperación» (`/#revisar-solicitudes`). Permite consultar las pendientes de la facultad asignada, comparar la justificación y los rasgos privados en el detalle, y validar con instrucciones de recogida o rechazar con motivo.
+- Los textos deben tener entre 1 y 2000 caracteres y solo se admite el campo indicado; si no, la API responde `400` sin modificar nada. Una solicitud que ya no está `Pendiente` responde `409`: no hay una segunda decisión ni se vuelve a `Pendiente`, tampoco con peticiones simultáneas.
+- Cada decisión se guarda en una sola transacción. Incluye el estado de la solicitud, la traza (solicitud, conserje, fecha, estado anterior, estado nuevo y motivo) y un aviso en `notificaciones` para el Usuario, con el resultado y el motivo o las instrucciones de recogida. Revisar no modifica los datos del Usuario ni los rasgos privados del hallazgo. El Usuario ve el resultado en `#mis-solicitudes` (US-019).
+- Pruebas: `server/tests/revision-solicitudes.test.js` (API, con `npm test`) y `server/tests/revision-solicitudes.postgres.test.js` (PostgreSQL real, con `npm run test:db`).
+### Asignar Conserjes a facultades (US-025 / SCRUM-143)
+
+API administrativa para conceder y revocar el rol Conserje,
+consultar las asignaciones y modificar la facultad asignada.
+
+No requiere migraciones nuevas. Reutiliza la tabla
+`asignaciones_conserje` de `007-hallazgos.sql`.
+
+#### Contrato de la API
+
+Todas las rutas requieren una sesión activa con rol ADMINISTRADOR.
+Las operaciones de escritura requieren un origen permitido.
+
+- `GET /api/admin/conserjes`: devuelve 200 con
+  `{ conserjes: [{ id, email, rol, activo, facultad }] }`.
+  La facultad contiene `{ id, nombre }` o null si existe
+  una inconsistencia previa en los datos.
+- `PUT /api/admin/cuentas/:id/asignacion`: recibe exclusivamente
+  el JSON `{ "facultadId": "UUID-de-facultad" }`.
+  Concede el rol CONSERJE o modifica su facultad.
+  Devuelve 200 con `{ id, email, rol, activo, facultad }`.
+- `DELETE /api/admin/cuentas/:id/asignacion`: revoca el rol Conserje
+  y elimina su asignación. Devuelve 200 con
+  `{ id, email, rol: "USUARIO", activo, facultad: null }`.
+
+La cuenta y la facultad deben estar activas para realizar una
+asignación. No se permite convertir directamente un Administrador
+en Conserje. Cada Conserje tiene una única facultad asignada.
+
+Las operaciones son atómicas y utilizan bloqueos transaccionales,
+incluido el bloqueo consultivo compartido con US-024.
+
+#### Errores HTTP
+
+- 400: identificadores o datos JSON no válidos.
+- 401: sesión inexistente o cuenta de sesión desactivada.
+- 403: rol, origen o ámbito territorial no autorizado.
+- 404: cuenta o facultad inexistente.
+- 409: cuenta o facultad inactiva, o cambio de rol incompatible.
+- 413: cuerpo de la petición demasiado grande.
+- 415: formato distinto de JSON en la asignación.
+- 503: almacenamiento no disponible.
+- 500: error interno sin detalles privados.
+
+#### Permisos territoriales de hallazgos
+
+- GET /api/hallazgos/opciones ofrece al Conserje únicamente
+  su facultad activa asignada.
+- POST /api/hallazgos devuelve 403 fuera de su facultad.
+- PATCH /api/hallazgos/:id impide editar hallazgos propios de
+  otra facultad o trasladarlos fuera de su ámbito territorial.
+- PATCH /api/hallazgos/:id/estado impide retirar o devolver
+  hallazgos propios de otra facultad.
+- Se mantienen las restricciones anteriores de autoría y estado.
+- Los permisos se revalidan dentro de las transacciones.
+- Una reasignación tiene efecto sin iniciar otra sesión.
+- Usuarios y Administradores mantienen su comportamiento anterior.
+- Un Conserje sin asignación activa carece de permisos territoriales.
+- Reasignar o revocar conserva hallazgos, solicitudes e historial.
+
+La coherencia entre el rol y la asignación se garantiza mediante
+las operaciones del servidor, sin introducir una nueva restricción
+de base de datos contra modificaciones directas inconsistentes.
+
+#### Integración con la revisión de solicitudes (AC-06)
+
+El módulo `server/src/security/facultades.js` proporciona:
+
+- `getAmbitoCuenta(client, userId, { lock })`: obtiene el rol
+  vigente y la facultad activa asignada.
+- `puedeGestionarFacultad(ambito, facultadId)`: comprueba
+  los permisos territoriales de gestión de hallazgos.
+- `puedeRevisarFacultad(ambito, facultadId)`: autoriza
+  exclusivamente al Conserje de la facultad correspondiente.
+- `puedeRevisarSolicitud(client, userId, solicitudId, { lock })`:
+  comprueba la facultad del hallazgo asociado a la solicitud.
+
+Para listar solicitudes, obtener el ámbito del Conserje y restringir
+la consulta SQL mediante hallazgos.facultad_id. No utilizar una
+facultad enviada por el cliente como fuente de autorización.
+
+Para consultar una solicitud concreta, comprobar su pertenencia
+a la facultad asignada antes de devolver información privada.
+
+Para validar o rechazar una solicitud, ejecutar el siguiente
+control dentro de la misma transacción que registra la decisión:
+
+    const permitido = await puedeRevisarSolicitud(
+      client,
+      userId,
+      solicitudId,
+      { lock: true },
+    );
+
+Si permitido es false, cancelar la operación sin modificar datos.
+Los registros implicados se bloquean durante la comprobación.
+
+Pendiente de integración: las rutas de listado, detalle y decisión
+de solicitudes deben incorporar estos controles. SCRUM-143 proporciona
+y prueba el mecanismo de autorización, pero no implementa esas rutas.
+
+#### Pruebas automatizadas
+
+- `server/tests/conserjes-api.test.js`: 31 pruebas de API.
+- `server/tests/conserjes.postgres.test.js`: 25 subpruebas y una
+  prueba principal con PostgreSQL real.
+
+Ejecución individual:
+
+    npx vitest run server/tests/conserjes-api.test.js
+    node --env-file=.env --test server/tests/conserjes.postgres.test.js
+
+Ambos archivos están incluidos en los comandos generales del proyecto.
+
+Validación global de SCRUM-143:
+
+- npm test: 876 pruebas superadas en 39 archivos.
+- npm run test:db: 122 pruebas superadas.
+- Total: 998 pruebas superadas y 0 fallos.
+- Nuevas pruebas contabilizadas de US-025: 57.
