@@ -16,6 +16,7 @@ import { MyRequestsPage } from './MyRequestsPage.jsx';
 import { ReviewRequestsPage } from './ReviewRequestsPage.jsx';
 import { AdminCatalogosPage } from './AdminCatalogosPage.jsx';
 import { AdminCuentasPage } from './AdminCuentasPage.jsx';
+import { AdminAuditoriaPage } from './AdminAuditoriaPage.jsx';
 import { AdminConserjesPage } from './AdminConserjesPage.jsx';
 import { ACCOUNT_DEACTIVATED_MESSAGE } from './api/login.js';
 
@@ -189,6 +190,11 @@ export function App() {
   // SCRUM-73 / US-025: la API comprueba otra vez que quien entra es administrador.
   if (hash === '#administrar-conserjes' && !demo && !accountDisabled) {
     return <AdminConserjesPage onAccountChange={setUser} />;
+  }
+
+  // SCRUM-153 / US-026: la API debe exigir sesión y rol administrador.
+  if (hash === '#auditoria' && !demo && !accountDisabled) {
+    return <AdminAuditoriaPage onAccountChange={setUser} />;
   }
 
   // Portada pública o pantalla del usuario autenticado.

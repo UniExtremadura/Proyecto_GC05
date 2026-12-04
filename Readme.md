@@ -1,5 +1,34 @@
 # Lost&Found UEx
 
+### Auditoría administrativa — US-026 / SCRUM-153
+
+Pantalla React de solo lectura en `/#auditoria`, accesible desde «Consultar auditoría» en la sección Administración. Comprueba el perfil real antes de consultar, muestra actor, fecha (Europe/Madrid), operación, elemento y estados anterior/posterior desplegables. Incluye filtros, paginación de 20 registros, estados de carga, vacío, error y reintento. Un 401/403 retira los datos y el acceso administrativo. No hay datos de ejemplo ni simulación en producción.
+
+**Integración pendiente con Raúl (SCRUM-154):** a fecha de implementación, Jira no especifica endpoints y el repositorio no contiene la API de auditoría. El siguiente contrato es una **propuesta**, no una API ya implementada. Toda su adaptación queda en `client/src/api/auditoria.js`; los comentarios señalan la conexión. Raúl debe confirmar ruta, nombres y enumeraciones antes de integrar.
+
+- `GET /api/admin/auditoria`, cookie de sesión del mismo origen, sin caché. No hay POST/PATCH/DELETE ni endpoint adicional de detalle: los estados vienen en cada registro.
+- Parámetros: `pagina` (desde 1), `limite` (20); opcionales `actor` (ID exacto o parte del correo), `operacion`, `elemento` (tipo), `desde` y `hasta` (`YYYY-MM-DD`). Filtros combinados con AND, búsqueda de correo sin distinguir mayúsculas. Fechas inclusivas en Europe/Madrid: convertir en servidor al intervalo desde las 00:00 del primer día hasta, sin incluir, las 00:00 del día posterior al último (respetando horario de verano). Orden estable: fecha descendente y, en empate, ID descendente. Total calculado después de filtrar.
+- Operaciones propuestas: `CREACION`, `EDICION`, `ACTIVACION`, `DESACTIVACION`, `CAMBIO_ROL`, `ASIGNACION` y `REVOCACION`. Tipos: `CUENTA`, `FACULTAD`, `CENTRO`, `CATEGORIA`, `ASIGNACION_CONSERJE`. Un cambio de facultad puede representarse como edición con ambos estados.
+- Respuesta 200 (IDs como cadenas y fecha ISO 8601 con zona horaria):
+
+```json
+{
+  "registros": [{
+    "id": "registro-id", "fecha": "2026-12-04T12:00:00Z",
+    "actor": { "id": "administrador-id", "email": "admin@example.com" },
+    "operacion": "CAMBIO_ROL",
+    "elemento": { "tipo": "CUENTA", "id": "cuenta-id", "nombre": "usuario@example.com" },
+    "anterior": { "rol": "USUARIO" }, "posterior": { "rol": "ADMINISTRADOR" }
+  }],
+  "total": 1, "pagina": 1, "limite": 20
+}
+```
+
+- Estados `anterior`/`posterior`: objeto administrativo plano o `null` cuando no proceda. La interfaz solo admite `email`, `rol`, `activo`, `nombre`, `facultadId`, `facultadNombre`, `centroId`, `categoriaId`, `conserjeId`, `usuarioId`, con valores simples. Nunca renderiza el JSON completo ni HTML del servidor; descarta campos ajenos. El backend debe excluir también secretos y datos privados de solicitudes/avisos **antes de responder**, no depender de este filtrado visual.
+- Respuestas controladas: 400 filtros inválidos, 401 sin sesión, 403 sin rol administrador, 429 límite de consultas, 503 servicio no disponible. Mientras la ruta no exista, un 404 muestra indisponibilidad, nunca un listado vacío ficticio. Una respuesta 200 incompatible muestra error de formato.
+- **Responsabilidad de SCRUM-154:** registrar las operaciones reales automáticamente, conservar su historial al desactivar elementos/cuentas, aplicar autorización en cada petición, validar filtros, consultar/paginar en la base de datos y devolver solo información administrativa. La pantalla no genera registros de auditoría ni modifica el backend de Raúl.
+- Pruebas: `npm.cmd test -- --maxWorkers=2` (incluye `AdminAuditoriaPage.test.jsx` y `api/auditoria.test.jsx`), `npm.cmd run build`, `npm.cmd run test:db` y `npm.cmd run test:monolith`. Las pruebas nuevas simulan el contrato propuesto; no acreditan una conexión real hasta que SCRUM-154 esté implementada.
+
 Administrar cuentas y roles (US-024: SCRUM-140, API de Ángel; SCRUM-138, frontend):
 
 - Iniciar sesión con una cuenta `ADMINISTRADOR` y pulsar «Gestionar cuentas y roles» en la sección Administración de la portada. URL directa: `/#administrar-cuentas`. La pantalla identifica la cuenta actual con `GET /api/profile/me` y consulta la API protegida; Usuario, Conserje y demostración no tienen acceso administrativo.

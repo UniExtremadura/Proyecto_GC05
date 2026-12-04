@@ -189,6 +189,7 @@ export function HomePage({
           <a className="button-link" href="#administrar-catalogos">Gestionar catálogos</a>
           <p><a className="button-link" href="#administrar-cuentas">Gestionar cuentas y roles</a></p>
           <p><a className="button-link" href="#administrar-conserjes">Asignar Conserjes a facultades</a></p>
+          <p><a className="button-link" href="#auditoria">Consultar auditoría</a></p>
         </section>
       )}
 
