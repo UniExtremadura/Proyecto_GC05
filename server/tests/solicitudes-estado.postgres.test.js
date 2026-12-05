@@ -38,6 +38,7 @@ test('SCRUM-131: consultar solicitudes propias con PostgreSQL real', async t => 
       '007-hallazgos.sql',
       '011-solicitudes-recuperacion.sql',
       '012-decisiones-solicitudes.sql',
+      '014-historial-recuperacion.sql',
     ]) {
       const sql = await readFile(
         new URL(`../db/migrations/${name}`, import.meta.url),
@@ -57,15 +58,17 @@ test('SCRUM-131: consultar solicitudes propias con PostgreSQL real', async t => 
       validatedId,
       rejectedId,
       otherRequestId,
-    ] = Array.from({ length: 10 }, () => randomUUID());
+      emptyUserId,
+    ] = Array.from({ length: 11 }, () => randomUUID());
 
     const password = await hashPassword('Prueba1234');
 
-    // Dos usuarios distintos y un conserje.
+    // Tres usuarios distintos y un conserje.
     for (const [id, name, role] of [
       [userId, 'persona', 'USUARIO'],
       [otherId, 'segunda', 'USUARIO'],
       [custodianId, 'conserje', 'CONSERJE'],
+      [emptyUserId, 'sin-solicitudes', 'USUARIO'],
     ]) {
       await pool.query(
         `INSERT INTO usuarios
@@ -274,16 +277,14 @@ test('SCRUM-131: consultar solicitudes propias con PostgreSQL real', async t => 
     });
 
     await t.test('una cuenta sin solicitudes obtiene lista vacía', async () => {
-      await pool.query(
-        'DELETE FROM solicitudes_recuperacion WHERE solicitante_id = $1',
-        [otherId],
-      );
+      const emptyUser = await login('sin-solicitudes');
 
-      const response = await other.get('/api/solicitudes/mias');
+      const response = await emptyUser.get('/api/solicitudes/mias');
 
       assert.equal(response.status, 200);
       assert.deepEqual(response.body, { solicitudes: [] });
     });
+
   } finally {
     await pool.end();
     await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);

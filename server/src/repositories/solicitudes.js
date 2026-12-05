@@ -1,8 +1,70 @@
 import { randomUUID } from 'node:crypto';
 import { SolicitudError } from '../services/solicitudes.js';
+import { getAmbitoCuenta } from '../security/facultades.js';
 
 const REVISION_NO_DISPONIBLE = 'La revisión de solicitudes no está disponible.';
 const NO_ENCONTRADA = 'Solicitud no encontrada.';
+
+// SCRUM-149 / US-021-AC-01: registro de consultas autorizadas.
+// Conserva el actor, su rol y el estado observado en ese momento.
+// Debe ejecutarse dentro de la transaccion de la consulta.
+export async function registrarConsultas(client, ambito, solicitudes) {
+  if (solicitudes.length === 0) return;
+
+  await client.query(
+    `INSERT INTO solicitud_consultas
+       (id, solicitud_id, actor_id, actor_rol, estado, created_at)
+     SELECT eventos.id,
+            eventos.solicitud_id,
+            $3::uuid,
+            $4::varchar,
+            eventos.estado,
+            clock_timestamp()
+       FROM unnest(
+         $1::uuid[],
+         $2::uuid[],
+         $5::varchar[]
+       ) AS eventos(id, solicitud_id, estado)`,
+    [
+      solicitudes.map(() => randomUUID()),
+      solicitudes.map(solicitud => solicitud.id),
+      ambito.id,
+      ambito.rol,
+      solicitudes.map(solicitud => solicitud.estado),
+    ],
+  );
+}
+
+
+// SCRUM-149 / US-021: comprueba el rol y el ambito actuales
+// dentro de la misma transaccion que registra la consulta.
+async function autorizarConsulta(client, userId, rolEsperado) {
+  const ambito = await getAmbitoCuenta(
+    client,
+    userId,
+    { lock: true },
+  );
+
+  if (!ambito) {
+    throw new SolicitudError(401, 'Debes iniciar sesión.');
+  }
+
+  if (ambito.rol !== rolEsperado) {
+    throw new SolicitudError(
+      403,
+      'No tienes permisos para consultar estas solicitudes.',
+    );
+  }
+
+  if (ambito.rol === 'CONSERJE' && !ambito.facultadId) {
+    throw new SolicitudError(
+      403,
+      'No tienes ninguna facultad asignada.',
+    );
+  }
+
+  return ambito;
+}
 
 // SCRUM-145 / US-011: motivo con el que se rechazan las demás solicitudes Pendiente
 // de un hallazgo cuando se entrega a la persona con la solicitud validada.
@@ -162,39 +224,63 @@ export function createSolicitudRepository(pool, { sendDecisionNotice } = {}) {
   }
 
   return {
-    // SCRUM-145 / US-011-AC-01: solicitudes de la facultad del Conserje.
-    // Pendiente para decidir; Validada mientras el hallazgo sigue Activo, para registrar la entrega.
+    // SCRUM-145 / US-011: solicitudes de la facultad del Conserje.
+    // SCRUM-149 / US-021: registrar las consultas autorizadas.
     async listForReview(userId, estado) {
-      if (!pool) throw new SolicitudError(503, REVISION_NO_DISPONIBLE);
-      const facultadId = await facultadDelConserje(pool, userId);
-      const { rows } = await pool.query(
-        `SELECT ${CAMPOS_REVISION}
-           ${ORIGEN_REVISION}
-          WHERE h.facultad_id = $1
-            AND s.estado = $2
-            AND ($2 = 'Pendiente' OR h.estado = 'Activo')
-          ORDER BY COALESCE(s.decidida_en, s.created_at) ASC, s.id ASC
-          LIMIT 200`,
-        [facultadId, estado],
-      );
-      return rows;
+      return transaction(async client => {
+        const ambito = await autorizarConsulta(
+          client,
+          userId,
+          'CONSERJE',
+        );
+
+        const { rows } = await client.query(
+          `SELECT ${CAMPOS_REVISION}
+             ${ORIGEN_REVISION}
+            WHERE h.facultad_id = $1
+              AND s.estado = $2
+              AND ($2 = 'Pendiente' OR h.estado = 'Activo')
+            ORDER BY COALESCE(s.decidida_en, s.created_at) ASC, s.id ASC
+            LIMIT 200
+            FOR SHARE OF h`,
+          [ambito.facultadId, estado],
+        );
+
+        await registrarConsultas(client, ambito, rows);
+
+        return rows;
+      });
     },
 
-    // SCRUM-145 / US-011-AC-02: detalle con los rasgos privados para comparar con la justificación.
+    // SCRUM-145 / US-011: detalle privado para Conserjeria.
+    // SCRUM-149 / US-021: registrar la consulta autorizada.
     async getForReview(userId, solicitudId) {
-      if (!pool) throw new SolicitudError(503, REVISION_NO_DISPONIBLE);
-      const facultadId = await facultadDelConserje(pool, userId);
-      const { rows: [solicitud] } = await pool.query(
-        `SELECT ${CAMPOS_REVISION},
-                s.motivo_rechazo AS "motivoRechazo",
-                s.instrucciones_recogida AS "instruccionesRecogida",
-                r.rasgos AS "rasgosPrivados"
-           ${ORIGEN_REVISION}
-           LEFT JOIN hallazgo_rasgos_privados r ON r.hallazgo_id = h.id
-          WHERE s.id = $1 AND h.facultad_id = $2`,
-        [solicitudId, facultadId],
-      );
-      return solicitud ?? null;
+      return transaction(async client => {
+        const ambito = await autorizarConsulta(
+          client,
+          userId,
+          'CONSERJE',
+        );
+
+        const { rows: [solicitud] } = await client.query(
+          `SELECT ${CAMPOS_REVISION},
+                  s.motivo_rechazo AS "motivoRechazo",
+                  s.instrucciones_recogida AS "instruccionesRecogida",
+                  r.rasgos AS "rasgosPrivados"
+             ${ORIGEN_REVISION}
+             LEFT JOIN hallazgo_rasgos_privados r
+               ON r.hallazgo_id = h.id
+            WHERE s.id = $1 AND h.facultad_id = $2
+            FOR SHARE OF h`,
+          [solicitudId, ambito.facultadId],
+        );
+
+        if (!solicitud) return null;
+
+        await registrarConsultas(client, ambito, [solicitud]);
+
+        return solicitud;
+      });
     },
 
     // SCRUM-145 / US-011-AC-04 a AC-08 y AC-10: validar o rechazar una solicitud Pendiente.
@@ -248,6 +334,22 @@ export function createSolicitudRepository(pool, { sendDecisionNotice } = {}) {
            VALUES ($1, $2, $3, 'Activo', 'Devuelto', $4)`,
           [randomUUID(), hallazgo.id, userId, 'Entregado por Conserjería tras validar la solicitud de recuperación.'],
         );
+        // SCRUM-149 / US-021: vincular la entrega a su solicitud.
+        // Se registra dentro de la misma transaccion que devuelve
+        // el hallazgo y rechaza las demas solicitudes pendientes.
+        await client.query(
+          `INSERT INTO solicitud_entregas
+             (id, solicitud_id, actor_id,
+              estado_anterior, estado_nuevo, motivo)
+           VALUES ($1, $2, $3, 'Activo', 'Devuelto', $4)`,
+          [
+            randomUUID(),
+            solicitud.id,
+            userId,
+            'Entregado por Conserjería tras validar la solicitud de recuperación.',
+          ],
+        );
+
 
         // Las demás solicitudes Pendiente del hallazgo ya no pueden prosperar: se rechazan con motivo.
         const { rows: pendientes } = await client.query(
@@ -277,72 +379,88 @@ export function createSolicitudRepository(pool, { sendDecisionNotice } = {}) {
     },
 
     // SCRUM-131 / US-019: consultar únicamente las solicitudes propias.
+    // SCRUM-149 / US-021: registrar las consultas autorizadas.
     async listOwn(userId) {
-      if (!pool) {
-        throw new SolicitudError(503, 'La consulta de solicitudes no está disponible.');
-      }
+      return transaction(async client => {
+        const ambito = await autorizarConsulta(
+          client,
+          userId,
+          'USUARIO',
+        );
 
-      const { rows } = await pool.query(
-        `SELECT s.id,
-                s.hallazgo_id AS "hallazgoId",
-                s.estado,
-                CASE WHEN s.estado = 'Rechazada'
-                  THEN s.motivo_rechazo ELSE NULL
-                END AS "motivoRechazo",
-                CASE WHEN s.estado = 'Validada'
-                  THEN s.instrucciones_recogida ELSE NULL
-                END AS "instruccionesRecogida",
-                to_json(s.created_at) #>> '{}' AS "creadaEn",
+        const { rows } = await client.query(
+          `SELECT s.id,
+                  s.hallazgo_id AS "hallazgoId",
+                  s.estado,
+                  CASE WHEN s.estado = 'Rechazada'
+                    THEN s.motivo_rechazo ELSE NULL
+                  END AS "motivoRechazo",
+                  CASE WHEN s.estado = 'Validada'
+                    THEN s.instrucciones_recogida ELSE NULL
+                  END AS "instruccionesRecogida",
+                  to_json(s.created_at) #>> '{}' AS "creadaEn",
 
-                h.descripcion AS "hallazgoDescripcion",
-                to_char(h.fecha_hallazgo, 'YYYY-MM-DD') AS "fechaHallazgo",
-                f.nombre AS facultad,
-                c.nombre AS categoria
-           FROM solicitudes_recuperacion s
-           JOIN hallazgos h ON h.id = s.hallazgo_id
-           JOIN facultades f ON f.id = h.facultad_id
-           JOIN categorias c ON c.id = h.categoria_id
-          WHERE s.solicitante_id = $1
-          ORDER BY s.created_at DESC, s.id DESC
-          LIMIT 200`,
-        [userId],
-      );
+                  h.descripcion AS "hallazgoDescripcion",
+                  to_char(h.fecha_hallazgo, 'YYYY-MM-DD') AS "fechaHallazgo",
+                  f.nombre AS facultad,
+                  c.nombre AS categoria
+             FROM solicitudes_recuperacion s
+             JOIN hallazgos h ON h.id = s.hallazgo_id
+             JOIN facultades f ON f.id = h.facultad_id
+             JOIN categorias c ON c.id = h.categoria_id
+            WHERE s.solicitante_id = $1
+            ORDER BY s.created_at DESC, s.id DESC
+            LIMIT 200`,
+          [ambito.id],
+        );
 
-      return rows;
+        await registrarConsultas(client, ambito, rows);
+
+        return rows;
+      });
     },
 
     // SCRUM-131 / US-019: detalle de una solicitud propia.
+    // SCRUM-149 / US-021: registrar la consulta autorizada.
     async getOwn(userId, solicitudId) {
-      if (!pool) {
-        throw new SolicitudError(503, 'La consulta de solicitudes no está disponible.');
-      }
+      return transaction(async client => {
+        const ambito = await autorizarConsulta(
+          client,
+          userId,
+          'USUARIO',
+        );
 
-      const { rows } = await pool.query(
-        `SELECT s.id,
-                s.hallazgo_id AS "hallazgoId",
-                s.justificacion,
-                s.estado,
-                CASE WHEN s.estado = 'Rechazada'
-                  THEN s.motivo_rechazo ELSE NULL
-                END AS "motivoRechazo",
-                CASE WHEN s.estado = 'Validada'
-                  THEN s.instrucciones_recogida ELSE NULL
-                END AS "instruccionesRecogida",
-                to_json(s.created_at) #>> '{}' AS "creadaEn",
-               h.descripcion AS "hallazgoDescripcion",
-                to_char(h.fecha_hallazgo, 'YYYY-MM-DD') AS "fechaHallazgo",
-                f.nombre AS facultad,
-                c.nombre AS categoria
-           FROM solicitudes_recuperacion s
-           JOIN hallazgos h ON h.id = s.hallazgo_id
-           JOIN facultades f ON f.id = h.facultad_id
-           JOIN categorias c ON c.id = h.categoria_id
-          WHERE s.id = $1
-            AND s.solicitante_id = $2`,
-        [solicitudId, userId],
-      );
+        const { rows: [solicitud] } = await client.query(
+          `SELECT s.id,
+                  s.hallazgo_id AS "hallazgoId",
+                  s.justificacion,
+                  s.estado,
+                  CASE WHEN s.estado = 'Rechazada'
+                    THEN s.motivo_rechazo ELSE NULL
+                  END AS "motivoRechazo",
+                  CASE WHEN s.estado = 'Validada'
+                    THEN s.instrucciones_recogida ELSE NULL
+                  END AS "instruccionesRecogida",
+                  to_json(s.created_at) #>> '{}' AS "creadaEn",
+                  h.descripcion AS "hallazgoDescripcion",
+                  to_char(h.fecha_hallazgo, 'YYYY-MM-DD') AS "fechaHallazgo",
+                  f.nombre AS facultad,
+                  c.nombre AS categoria
+             FROM solicitudes_recuperacion s
+             JOIN hallazgos h ON h.id = s.hallazgo_id
+             JOIN facultades f ON f.id = h.facultad_id
+             JOIN categorias c ON c.id = h.categoria_id
+            WHERE s.id = $1
+              AND s.solicitante_id = $2`,
+          [solicitudId, ambito.id],
+        );
 
-      return rows[0] ?? null;
+        if (!solicitud) return null;
+
+        await registrarConsultas(client, ambito, [solicitud]);
+
+        return solicitud;
+      });
     },
     async create(userId, hallazgoId, justificacion) {
       if (!pool) throw new SolicitudError(503, 'La creación de solicitudes no está disponible.');

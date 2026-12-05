@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { logoutController } from './controllers/logout.js';
 import { createCatalogoRepository } from './repositories/catalogos.js';
 import { CatalogoError } from './services/catalogos.js';
+import { createHistorialRepository } from './repositories/historial.js';
+import { createHistorialService } from './services/historial.js';
 
 
 import {
@@ -56,6 +58,7 @@ export function createApp({
   cuentaStorage,
   conserjeStorage,
   solicitudStorage = createSolicitudRepository(),
+  historialStorage = createHistorialRepository(),
   avisoLimit = 30,
   recoveryLimit = 30,
   registrationLimit = 20,
@@ -414,6 +417,45 @@ export function createApp({
   );
 
   const solicitudes = createSolicitudService(solicitudStorage);
+  // SCRUM-149 / US-021: historial de recuperacion.
+  const historial = createHistorialService(historialStorage);
+
+  app.get('/api/solicitudes/historial', authenticated, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(await historial.list(req.user, req.query));
+  });
+
+
+  // US-021-AC-02: historial de solicitudes propias.
+  app.get('/api/solicitudes/:id/historial', authenticated, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(await historial.get(
+      req.user,
+      req.params.id,
+      'USUARIO',
+    ));
+  });
+
+  // US-021-AC-03: historial de la facultad asignada.
+  app.get('/api/conserjeria/solicitudes/:id/historial', authenticated, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(await historial.get(
+      req.user,
+      req.params.id,
+      'CONSERJE',
+    ));
+  });
+
+  // US-021-AC-04: historial administrativo.
+  app.get('/api/admin/solicitudes/:id/historial', authenticated, requireAdministrador, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(await historial.get(
+      req.user,
+      req.params.id,
+      'ADMINISTRADOR',
+    ));
+  });
+
   // SCRUM-131 / US-019: listado de solicitudes propias.
   app.get('/api/solicitudes/mias', authenticated, async (req, res) => {
     res.json(await solicitudes.listOwn(req.user));
