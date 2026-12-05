@@ -17,6 +17,7 @@ import { ReviewRequestsPage } from './ReviewRequestsPage.jsx';
 import { AdminCatalogosPage } from './AdminCatalogosPage.jsx';
 import { AdminCuentasPage } from './AdminCuentasPage.jsx';
 import { AdminConserjesPage } from './AdminConserjesPage.jsx';
+import { HistorialPage } from './HistorialPage.jsx';
 import { ACCOUNT_DEACTIVATED_MESSAGE } from './api/login.js';
 
 const PUBLIC_HASHES = new Set(['', '#portada', '#registro', '#inicio-sesion', '#recuperar-contrasena']);
@@ -189,6 +190,11 @@ export function App() {
   // SCRUM-73 / US-025: la API comprueba otra vez que quien entra es administrador.
   if (hash === '#administrar-conserjes' && !demo && !accountDisabled) {
     return <AdminConserjesPage onAccountChange={setUser} />;
+  }
+
+  // SCRUM-77 / US-021: el servidor limita qué historial ve cada rol.
+  if (hash === '#historial-recuperacion' && !demo && !accountDisabled) {
+    return <HistorialPage onAccountChange={setUser} />;
   }
 
   // Portada pública o pantalla del usuario autenticado.
