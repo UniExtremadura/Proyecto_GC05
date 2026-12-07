@@ -1,5 +1,12 @@
 # Lost&Found UEx
 
+### Reportar publicaciones (US-022 / SCRUM-80)
+
+- Ejecutar `npm run db:migrate` para crear el registro de reportes.
+- Para conectar el botón de SCRUM-151, usar `getMotivosReporte()` y `crearReporte({ tipo, publicacionId, motivo, comentario })` de `client/src/api/reportes.js`. Los tipos admitidos son `hallazgo` y `aviso`. El comentario admite hasta 1000 caracteres y se exige con el motivo `Otro`.
+- La creación devuelve `201` con `{ reporte }`. Una publicación propia devuelve `403`, una no disponible `404` y un reporte pendiente duplicado `409`. La publicación conserva su estado.
+- En la portada, «Mis reportes» muestra los reportes de la cuenta actual. «Moderar reportes» permite a Administración revisar los reportes y cambiar su estado a Revisado.
+
 Administrar cuentas y roles (US-024: SCRUM-140, API de Ángel; SCRUM-138, frontend):
 
 - Iniciar sesión con una cuenta `ADMINISTRADOR` y pulsar «Gestionar cuentas y roles» en la sección Administración de la portada. URL directa: `/#administrar-cuentas`. La pantalla identifica la cuenta actual con `GET /api/profile/me` y consulta la API protegida; Usuario, Conserje y demostración no tienen acceso administrativo.

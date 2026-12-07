@@ -26,6 +26,7 @@ try {
     '012-decisiones-solicitudes.sql',
     '013-revision-solicitudes.sql',
     '014-historial-recuperacion.sql',
+    '015-reportes.sql',
   ];
 
   for (const filename of migrations) {
