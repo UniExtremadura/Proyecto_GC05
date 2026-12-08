@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getHallazgoOptions, searchHallazgos } from './api/hallazgos.js';
 import { RecoveryRequestForm } from './RecoveryRequestForm.jsx';
+import { ReportarPublicacion } from './ReportarPublicacion.jsx';
 
 const EMPTY_FILTERS = {
   q: '',
@@ -437,6 +438,13 @@ export function SearchFindingsPage() {
                   Solicitar recuperación
                 </button>
               )}
+
+              {/* SCRUM-151 / US-022-AC-01: reportar un hallazgo publicado por otra persona. */}
+              <ReportarPublicacion
+                tipo="hallazgo"
+                publicacionId={hallazgo.id}
+                descripcion={hallazgo.descripcion}
+              />
             </article>
           ))}
       </section>

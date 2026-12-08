@@ -26,6 +26,7 @@ export default defineConfig({
       'server/tests/cuentas-api.test.js',
       'server/tests/conserjes-api.test.js',
       'server/tests/historial-api.test.js',
+      'server/tests/reportes-api.test.js',
       'server/tests/account-notifications.test.js',
       'client/src/**/*.test.jsx',
     ],

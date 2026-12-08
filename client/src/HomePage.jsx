@@ -146,6 +146,7 @@ export function HomePage({
                     Mis solicitudes de recuperación
                   </a>
                 </p>
+                <p><a href="#mis-reportes">Mis reportes</a></p>
                 {user.rol === 'USUARIO' && (
                   <p>
                     <a href="#historial-recuperacion">
@@ -196,6 +197,7 @@ export function HomePage({
           <p>Gestiona las facultades, centros y categorías disponibles en la plataforma.</p>
           <a className="button-link" href="#administrar-catalogos">Gestionar catálogos</a>
           <p><a className="button-link" href="#administrar-cuentas">Gestionar cuentas y roles</a></p>
+          <p><a className="button-link" href="#moderar-reportes">Moderar reportes</a></p>
           <p><a className="button-link" href="#administrar-conserjes">Asignar Conserjes a facultades</a></p>
           <p><a className="button-link" href="#historial-recuperacion">Historial de recuperación</a></p>
         </section>

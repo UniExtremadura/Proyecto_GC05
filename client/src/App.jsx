@@ -18,6 +18,7 @@ import { AdminCatalogosPage } from './AdminCatalogosPage.jsx';
 import { AdminCuentasPage } from './AdminCuentasPage.jsx';
 import { AdminConserjesPage } from './AdminConserjesPage.jsx';
 import { HistorialPage } from './HistorialPage.jsx';
+import { ReportesPage } from './ReportesPage.jsx';
 import { ACCOUNT_DEACTIVATED_MESSAGE } from './api/login.js';
 
 const PUBLIC_HASHES = new Set(['', '#portada', '#registro', '#inicio-sesion', '#recuperar-contrasena']);
@@ -171,6 +172,13 @@ export function App() {
   // SCRUM-130 / US-019: estado de mis solicitudes de recuperación.
   if (hash === '#mis-solicitudes' && !demo && !accountDisabled) {
     return <MyRequestsPage />;
+  }
+
+  if (hash === '#mis-reportes' && !demo && !accountDisabled) {
+    return <ReportesPage key="propios" />;
+  }
+  if (hash === '#moderar-reportes' && !demo && !accountDisabled) {
+    return <ReportesPage key="moderacion" moderacion />;
   }
 
   if (hash === '#revisar-solicitudes' && !demo && !accountDisabled) {
