@@ -12,6 +12,8 @@
     "dev:client": "vite --config client/vite.config.js",
     "build": "vite build --config client/vite.config.js",
     "start": "node --env-file=.env server/src/index.js",
+    "start:otel": "node --env-file=.env --import ./monitoring/otel.mjs server/src/index.js",
+    "trafico": "node monitoring/trafico.mjs",
     "db:migrate": "node --env-file=.env server/scripts/migrate.js",
     "db:seed-dev": "node --env-file=.env server/scripts/seed-dev.js",
     "test": "vitest run",
@@ -19,6 +21,8 @@
     "test:monolith": "npm run build && node --env-file=.env --test server/tests/monolith.test.js"
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.83.1",
     "argon2": "^0.45.2",
     "connect-pg-simple": "^10.0.0",
     "express": "^5.3.0",
