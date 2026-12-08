@@ -1,4 +1,4 @@
-/** SCRUM-153 / SCRUM-154: contrato PROPUESTO, pendiente de confirmar con Raúl.
+/** SCRUM-153 / SCRUM-154: contrato confirmado e implementado en el servidor por SCRUM-154.
  * Único punto de conexión: GET /api/admin/auditoria con cookie de sesión.
  * Ver el contrato y ejemplo de respuesta en Readme.md (US-026).
  * Raúl debe comprobar sesión y rol en el servidor, filtrar/paginar en SQL y

@@ -13,6 +13,7 @@ import { createAvisoRepository } from './repositories/avisos.js';
 import { createCatalogoRepository } from './repositories/catalogos.js';
 import { createCuentaRepository } from './repositories/cuentas.js';
 import { createConserjeRepository } from './repositories/conserjes.js';
+import { createAuditoriaRepository } from './repositories/auditoria.js';
 import { createSolicitudRepository } from './repositories/solicitudes.js';
 import { createHistorialRepository } from './repositories/historial.js';
 
@@ -44,6 +45,7 @@ const app = createApp({
   cuentaStorage: createCuentaRepository(pool),
   conserjeStorage: createConserjeRepository(pool),
   historialStorage: createHistorialRepository(pool),
+  auditoriaStorage: createAuditoriaRepository(pool),
   solicitudStorage: createSolicitudRepository(pool, {
     sendDecisionNotice: createDecisionMail({
       users,
