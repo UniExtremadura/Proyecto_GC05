@@ -494,3 +494,15 @@ it('AC-07: tras enviar la solicitud, el hallazgo sigue en los resultados', async
   expect(screen.getByRole('heading', { name: 'Mochila azul ficticia' })).toBeTruthy();
   expect(api.searchHallazgos).toHaveBeenCalledTimes(1);
 });
+// SCRUM-151 / US-022-AC-01/AC-07: reportar un hallazgo desde los resultados sin ocultarlo.
+it('US-022: cada resultado ofrece reportar el hallazgo y sigue visible', async () => {
+  renderPage();
+
+  fireEvent.click(await screen.findByRole('button', {
+    name: 'Reportar el hallazgo: Mochila azul ficticia',
+  }));
+
+  expect(screen.getByRole('heading', { name: 'Reportar este hallazgo' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Mochila azul ficticia' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Solicitar la recuperación de: Mochila azul ficticia' })).toBeTruthy();
+});

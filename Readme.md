@@ -7,6 +7,14 @@
 - La creación devuelve `201` con `{ reporte }`. Una publicación propia devuelve `403`, una no disponible `404` y un reporte pendiente duplicado `409`. La publicación conserva su estado.
 - En la portada, «Mis reportes» muestra los reportes de la cuenta actual. «Moderar reportes» permite a Administración revisar los reportes y cambiar su estado a Revisado.
 
+Botón de reportar (US-022 / SCRUM-151):
+
+- Cada hallazgo de `#buscar-hallazgos` y cada aviso de `#feed-avisos` tiene el botón «Reportar». Abre un pequeño formulario dentro de la propia tarjeta, sin ocultar la publicación ni el resto de resultados (componente `client/src/ReportarPublicacion.jsx`).
+- Pide un motivo predefinido (Inapropiado, Falso, Datos personales u Otro) y un comentario opcional de hasta 1000 caracteres, con contador. El comentario es obligatorio con «Otro». Valida antes de enviar y no envía dos veces.
+- Con `201` muestra «Reporte enviado. Estado: Pendiente.», recuerda que la publicación sigue visible y que su autor no sabrá quién la ha reportado, y enlaza a «Ver mis reportes» (`#mis-reportes`).
+- Las publicaciones públicas no indican quién es su autor, así que el botón aparece en todas. Si es propia, el servidor responde `403` y se muestra «No puedes reportar una publicación propia.». Con `409` (reporte pendiente duplicado) o `404` se muestra el mensaje del servidor; con `401` se ofrece iniciar sesión.
+- Pruebas: `client/src/ReportarPublicacion.test.jsx` y los casos SCRUM-151 de `client/src/SearchFindingsPage.test.jsx` y `client/src/FeedAvisosPage.test.jsx`.
+
 Administrar cuentas y roles (US-024: SCRUM-140, API de Ángel; SCRUM-138, frontend):
 
 - Iniciar sesión con una cuenta `ADMINISTRADOR` y pulsar «Gestionar cuentas y roles» en la sección Administración de la portada. URL directa: `/#administrar-cuentas`. La pantalla identifica la cuenta actual con `GET /api/profile/me` y consulta la API protegida; Usuario, Conserje y demostración no tienen acceso administrativo.
