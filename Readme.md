@@ -272,6 +272,211 @@ Solo puede usarla una cuenta Conserje con una facultad activa asignada (tabla `a
 - Los textos deben tener entre 1 y 2000 caracteres y solo se admite el campo indicado; si no, la API responde `400` sin modificar nada. Una solicitud que ya no está `Pendiente` responde `409`: no hay una segunda decisión ni se vuelve a `Pendiente`, tampoco con peticiones simultáneas.
 - Cada decisión se guarda en una sola transacción. Incluye el estado de la solicitud, la traza (solicitud, conserje, fecha, estado anterior, estado nuevo y motivo) y un aviso en `notificaciones` para el Usuario, con el resultado y el motivo o las instrucciones de recogida. Revisar no modifica los datos del Usuario ni los rasgos privados del hallazgo. El Usuario ve el resultado en `#mis-solicitudes` (US-019).
 - Pruebas: `server/tests/revision-solicitudes.test.js` (API, con `npm test`) y `server/tests/revision-solicitudes.postgres.test.js` (PostgreSQL real, con `npm run test:db`).
+
+
+### Consultar el historial de recuperación (US-021 / SCRUM-149, API)
+
+Implementación del registro y consulta del historial de recuperación
+de solicitudes, respetando los permisos del Usuario, Conserje y
+Administrador autorizado.
+
+#### Base de datos
+
+Requiere la migración `014-historial-recuperacion.sql`:
+
+`npm.cmd run db:migrate`
+
+La migración añade dos tablas:
+
+- `solicitud_consultas`: registra cada consulta autorizada, identificando
+  la solicitud, el actor, su rol en ese momento, la fecha y el estado
+  observado.
+- `solicitud_entregas`: registra la entrega vinculada inequívocamente
+  a una solicitud de recuperación. Solo admite una entrega por solicitud
+  y la transición del hallazgo de Activo a Devuelto.
+
+Las creaciones se recuperan de `solicitudes_recuperacion` y las
+decisiones de `solicitud_decisiones`, sin duplicar registros existentes.
+
+Las consultas y entregas se registran dentro de sus correspondientes
+transacciones. Si falla la persistencia, se revierte la operación.
+
+#### Endpoints y permisos
+
+| Método y ruta | Ámbito autorizado |
+|---|---|
+| `GET /api/solicitudes/historial` | Solicitudes correspondientes al ámbito del actor |
+| `GET /api/solicitudes/:id/historial` | Usuario: solicitudes propias |
+| `GET /api/conserjeria/solicitudes/:id/historial` | Conserje: solicitudes de su facultad activa asignada |
+| `GET /api/admin/solicitudes/:id/historial` | Administrador: historial de todas las facultades |
+
+Todas las rutas requieren una sesión válida y una cuenta activa.
+
+El servidor obtiene el rol y la facultad desde PostgreSQL y comprueba
+los permisos dentro de la transacción. No utiliza datos de autorización
+proporcionados por el cliente.
+
+La reasignación de facultades, la revocación de roles y la desactivación
+de cuentas modifican los permisos de acceso sin eliminar los registros
+históricos existentes.
+
+Las rutas devuelven la cabecera `Cache-Control: no-store`.
+
+#### Listado y paginación
+
+`GET /api/solicitudes/historial?limit=20&offset=0`
+
+Parámetros opcionales:
+
+- `limit`: entero entre 1 y 200 (200 por defecto).
+- `offset`: entero no negativo (0 por defecto).
+
+Respuesta HTTP 200:
+
+```json
+{
+  "solicitudes": [
+    {
+      "id": "uuid-solicitud",
+      "hallazgoId": "uuid-hallazgo",
+      "hallazgoDescripcion": "Mochila de prueba",
+      "facultad": "Facultad A",
+      "estado": "Validada",
+      "hallazgoEstado": "Devuelto",
+      "creadaEn": "2026-12-05T10:00:00Z",
+      "decididaEn": "2026-12-05T11:00:00Z"
+    }
+  ]
+}
+```
+
+Las solicitudes se ordenan de la más reciente a la más antigua,
+utilizando su identificador como criterio adicional de ordenación.
+
+Sin resultados se devuelve `{ "solicitudes": [] }`.
+
+Cada solicitud incluida en la respuesta genera un registro de consulta.
+La paginación no incluye un contador total.
+
+#### Contrato del detalle para SCRUM-77
+
+Respuesta HTTP 200:
+
+```json
+{
+  "solicitudId": "uuid-solicitud",
+  "historial": [
+    {
+      "id": "uuid-evento",
+      "fecha": "2026-12-05T11:30:00.000Z",
+      "accion": "ENTREGA",
+      "actor": {
+        "rol": "CONSERJE",
+        "correo": null
+      },
+      "entidad": "HALLAZGO",
+      "estadoAnterior": "Activo",
+      "estadoNuevo": "Devuelto",
+      "motivo": "Entregado por Conserjería tras validar la solicitud de recuperación."
+    }
+  ]
+}
+```
+
+Tipos de eventos:
+
+| Acción | Entidad | Estado anterior | Estado nuevo |
+|---|---|---|---|
+| CREACION | SOLICITUD | null | Pendiente |
+| CONSULTA | SOLICITUD | Estado observado | Estado observado |
+| DECISION | SOLICITUD | Pendiente | Validada o Rechazada |
+| ENTREGA | HALLAZGO | Activo | Devuelto |
+
+El historial se devuelve en orden cronológico ascendente.
+
+El campo `motivo` puede ser null cuando no corresponde.
+
+La entrega modifica el estado del hallazgo, no el estado de la
+solicitud validada. Las demás solicitudes pendientes del mismo
+hallazgo conservan su propio evento de rechazo.
+
+#### Registro, privacidad y seguridad
+
+- Se registran las consultas autorizadas de US-019, US-011 y US-021,
+  tanto de listado como de detalle.
+- Consultar el detalle del historial registra un nuevo evento CONSULTA,
+  incluido en la respuesta.
+- Las consultas rechazadas o sin resultados no generan registros.
+- El historial no permite editar, eliminar ni reabrir solicitudes.
+- Usuario y Conserje únicamente reciben su propio correo electrónico.
+  El correo de otros actores se devuelve como null.
+- El Administrador puede consultar los correos de los actores.
+- Se conserva el rol que tenía el actor cuando realizó la acción,
+  aunque posteriormente cambie de rol.
+- El correo mostrado corresponde al correo actual de la cuenta.
+- No se incluyen campos de justificación de propiedad, rasgos privados,
+  contraseñas ni identificadores internos de los actores.
+- El detalle bloquea primero el hallazgo y después la solicitud,
+  siguiendo el orden utilizado en las decisiones de US-011.
+- Las consultas nuevas utilizan `clock_timestamp()` para registrar
+  el instante de inserción del evento.
+
+#### Respuestas de error
+
+- 400: parámetros de paginación no válidos.
+- 401: sesión inexistente o cuenta desactivada durante la sesión.
+- 403: rol incorrecto o Conserje sin facultad activa asignada.
+- 404: identificador inválido, solicitud inexistente o fuera del ámbito.
+- 503: almacenamiento no disponible.
+- 500: error interno sin exposición de detalles de PostgreSQL.
+
+No existen operaciones POST, PUT, PATCH ni DELETE para modificar
+el historial.
+
+#### Limitaciones técnicas
+
+- No se reconstruyen consultas anteriores a la migración 014 ni
+  entregas antiguas que no quedaron vinculadas inequívocamente
+  a una solicitud.
+- Las creaciones y decisiones previamente almacenadas permanecen
+  disponibles.
+- El listado utiliza paginación por desplazamiento, por lo que
+  nuevas solicitudes entre páginas pueden desplazar resultados.
+- El detalle devuelve todos los eventos de la solicitud.
+- El orden temporal refleja las fechas registradas; no constituye
+  una garantía de orden causal absoluto entre transacciones
+  concurrentes.
+- La protección frente a modificaciones del historial se aplica
+  mediante la API y las restricciones de integridad existentes;
+  no constituye un sistema de auditoría inmutable frente a un
+  administrador directo de PostgreSQL.
+
+#### Pruebas automatizadas
+
+- `server/tests/historial-api.test.js`: 41 pruebas HTTP.
+- `server/tests/historial.postgres.test.js`: 28 subpruebas y una
+  prueba contenedora con PostgreSQL real.
+- Ambas suites están incorporadas a los comandos generales
+  `npm test` y `npm run test:db`, respectivamente.
+
+Se comprueban los criterios US-021-AC-01 a AC-07, la paginación,
+la privacidad, los cambios de permisos, las consultas simultáneas,
+la prevención de entregas duplicadas y la reversión de transacciones
+ante fallos de persistencia.
+
+Primera validación global de SCRUM-149:
+
+- `npm test`: 1041 pruebas superadas en 48 archivos.
+- `npm run test:db`: 166 pruebas superadas.
+- `npm run test:monolith`: 1 prueba superada.
+- Total: 1208 pruebas superadas y 0 fallos.
+- Incremento respecto a IT-05: 70 pruebas contabilizadas.
+
+Tras los ajustes posteriores de bloqueos y precisión temporal,
+las 56 pruebas de PostgreSQL de historial, revisión y consulta
+de solicitudes propias se superaron sin fallos.
+
+
 ### Asignar Conserjes a facultades (US-025 / SCRUM-143)
 
 API administrativa para conceder y revocar el rol Conserje,

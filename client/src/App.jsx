@@ -18,6 +18,7 @@ import { AdminCatalogosPage } from './AdminCatalogosPage.jsx';
 import { AdminCuentasPage } from './AdminCuentasPage.jsx';
 import { AdminAuditoriaPage } from './AdminAuditoriaPage.jsx';
 import { AdminConserjesPage } from './AdminConserjesPage.jsx';
+import { HistorialPage } from './HistorialPage.jsx';
 import { ACCOUNT_DEACTIVATED_MESSAGE } from './api/login.js';
 
 const PUBLIC_HASHES = new Set(['', '#portada', '#registro', '#inicio-sesion', '#recuperar-contrasena']);
@@ -195,6 +196,11 @@ export function App() {
   // SCRUM-153 / US-026: la API debe exigir sesión y rol administrador.
   if (hash === '#auditoria' && !demo && !accountDisabled) {
     return <AdminAuditoriaPage onAccountChange={setUser} />;
+  }
+
+  // SCRUM-77 / US-021: el servidor limita qué historial ve cada rol.
+  if (hash === '#historial-recuperacion' && !demo && !accountDisabled) {
+    return <HistorialPage onAccountChange={setUser} />;
   }
 
   // Portada pública o pantalla del usuario autenticado.
