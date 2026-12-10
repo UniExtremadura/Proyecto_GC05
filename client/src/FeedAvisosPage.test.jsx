@@ -405,7 +405,10 @@ it('AC-06: los resultados no ofrecen iniciar una solicitud de recuperación ni c
   await renderConFiltros();
 
   const resultados = screen.getByRole('region', { name: 'Avisos de pérdida' });
-  expect(resultados.querySelectorAll('button, a')).toHaveLength(0);
+  // SCRUM-151 / US-022-AC-01: la única acción permitida en un aviso es reportarlo.
+  const acciones = [...resultados.querySelectorAll('button, a')];
+  expect(acciones.length).toBeGreaterThan(0);
+  expect(acciones.every(accion => /^Reportar el aviso de pérdida: /.test(accion.getAttribute('aria-label')))).toBe(true);
   expect(screen.queryByRole('button', { name: /recuperaci|solicit|hallazgo/i })).toBeNull();
   expect(screen.queryByRole('link', { name: /recuperaci|solicit|hallazgo/i })).toBeNull();
 });

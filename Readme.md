@@ -1,5 +1,20 @@
 # Lost&Found UEx
 
+### Reportar publicaciones (US-022 / SCRUM-80)
+
+- Ejecutar `npm run db:migrate` para crear el registro de reportes.
+- Para conectar el botón de SCRUM-151, usar `getMotivosReporte()` y `crearReporte({ tipo, publicacionId, motivo, comentario })` de `client/src/api/reportes.js`. Los tipos admitidos son `hallazgo` y `aviso`. El comentario admite hasta 1000 caracteres y se exige con el motivo `Otro`.
+- La creación devuelve `201` con `{ reporte }`. Una publicación propia devuelve `403`, una no disponible `404` y un reporte pendiente duplicado `409`. La publicación conserva su estado.
+- En la portada, «Mis reportes» muestra los reportes de la cuenta actual. «Moderar reportes» permite a Administración revisar los reportes y cambiar su estado a Revisado.
+
+Botón de reportar (US-022 / SCRUM-151):
+
+- Cada hallazgo de `#buscar-hallazgos` y cada aviso de `#feed-avisos` tiene el botón «Reportar». Abre un pequeño formulario dentro de la propia tarjeta, sin ocultar la publicación ni el resto de resultados (componente `client/src/ReportarPublicacion.jsx`).
+- Pide un motivo predefinido (Inapropiado, Falso, Datos personales u Otro) y un comentario opcional de hasta 1000 caracteres, con contador. El comentario es obligatorio con «Otro». Valida antes de enviar y no envía dos veces.
+- Con `201` muestra «Reporte enviado. Estado: Pendiente.», recuerda que la publicación sigue visible y que su autor no sabrá quién la ha reportado, y enlaza a «Ver mis reportes» (`#mis-reportes`).
+- Las publicaciones públicas no indican quién es su autor, así que el botón aparece en todas. Si es propia, el servidor responde `403` y se muestra «No puedes reportar una publicación propia.». Con `409` (reporte pendiente duplicado) o `404` se muestra el mensaje del servidor; con `401` se ofrece iniciar sesión.
+- Pruebas: `client/src/ReportarPublicacion.test.jsx` y los casos SCRUM-151 de `client/src/SearchFindingsPage.test.jsx` y `client/src/FeedAvisosPage.test.jsx`.
+
 ### Auditoría administrativa — US-026 / SCRUM-153
 
 Pantalla React de solo lectura en `/#auditoria`, accesible desde «Consultar auditoría» en la sección Administración. Comprueba el perfil real antes de consultar, muestra actor, fecha (Europe/Madrid), operación, elemento y estados anterior/posterior desplegables. Incluye filtros, paginación de 20 registros, estados de carga, vacío, error y reintento. Un 401/403 retira los datos y el acceso administrativo. No hay datos de ejemplo ni simulación en producción.

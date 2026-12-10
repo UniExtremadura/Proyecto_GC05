@@ -13,6 +13,9 @@ import { createHistorialRepository } from './repositories/historial.js';
 import { createHistorialService } from './services/historial.js';
 import { createAuditoriaRepository } from './repositories/auditoria.js';
 import { createAuditoriaService, AuditoriaError } from './services/auditoria.js';
+import { createReporteRepository } from './repositories/reportes.js';
+import { motivosReporte, ReporteError, validarReporte } from './services/reportes.js';
+import validator from 'validator';
 
 
 import {
@@ -63,6 +66,7 @@ export function createApp({
   historialStorage = createHistorialRepository(),
   auditoriaStorage = createAuditoriaRepository(),
   auditoriaLimit = 120,
+  reporteStorage = createReporteRepository(),
   avisoLimit = 30,
   recoveryLimit = 30,
   registrationLimit = 20,
@@ -435,6 +439,40 @@ export function createApp({
   );
 
   const solicitudes = createSolicitudService(solicitudStorage);
+  function requireReportante(req, res, next) {
+    if (req.user.rol !== 'USUARIO') {
+      return next(new ReporteError(403, 'Esta operación requiere una cuenta de Usuario.'));
+    }
+    next();
+  }
+
+  function paginaReportes(value = '1') {
+    if (typeof value !== 'string' || !/^[1-9]\d{0,6}$/.test(value)) {
+      throw new ReporteError(400, 'Indica una página válida.');
+    }
+    return Number(value);
+  }
+
+  app.get('/api/reportes/motivos', authenticated, requireReportante, (_req, res) => {
+    res.json({ motivos: motivosReporte });
+  });
+  app.post('/api/reportes', authenticated, requireReportante, requireSameOrigin,
+    requireJson, express.json({ limit: '16kb' }), async (req, res) => {
+      const reporte = await reporteStorage.create(req.user.id, validarReporte(req.body));
+      res.status(201).json({ reporte });
+    });
+  app.get('/api/reportes/mios', authenticated, requireReportante, async (req, res) => {
+    res.json(await reporteStorage.list(req.user.id, paginaReportes(req.query.pagina)));
+  });
+  app.get('/api/admin/reportes', authenticated, requireAdministrador, async (req, res) => {
+    res.json(await reporteStorage.list(null, paginaReportes(req.query.pagina)));
+  });
+  app.patch('/api/admin/reportes/:id/revision', authenticated, requireAdministrador,
+    requireSameOrigin, async (req, res) => {
+      if (!validator.isUUID(req.params.id)) throw new ReporteError(404, 'El reporte no existe.');
+      res.json({ reporte: await reporteStorage.review(req.params.id) });
+    });
+
   // SCRUM-149 / US-021: historial de recuperacion.
   const historial = createHistorialService(historialStorage);
 
@@ -536,7 +574,8 @@ export function createApp({
       error instanceof CatalogoError ||
       error instanceof CuentaError ||
       error instanceof AuditoriaError ||
-      error instanceof SolicitudError
+      error instanceof SolicitudError ||
+      error instanceof ReporteError
     ) {
       return res.status(error.status).json({
         message: error.message,

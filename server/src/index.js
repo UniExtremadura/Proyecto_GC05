@@ -16,6 +16,7 @@ import { createConserjeRepository } from './repositories/conserjes.js';
 import { createAuditoriaRepository } from './repositories/auditoria.js';
 import { createSolicitudRepository } from './repositories/solicitudes.js';
 import { createHistorialRepository } from './repositories/historial.js';
+import { createReporteRepository } from './repositories/reportes.js';
 
 if (!process.env.DATABASE_URL) {
   throw new Error('Configura DATABASE_URL en .env');
@@ -45,6 +46,7 @@ const app = createApp({
   cuentaStorage: createCuentaRepository(pool),
   conserjeStorage: createConserjeRepository(pool),
   historialStorage: createHistorialRepository(pool),
+  reporteStorage: createReporteRepository(pool),
   auditoriaStorage: createAuditoriaRepository(pool),
   solicitudStorage: createSolicitudRepository(pool, {
     sendDecisionNotice: createDecisionMail({
