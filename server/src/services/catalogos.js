@@ -13,6 +13,9 @@ export class CatalogoError extends Error {
   }
 }
 
+// SCRUM-154 / US-026: el Administrador que actúa solo se pasa al repositorio si se conoce.
+const conActor = actorId => (actorId ? [actorId] : []);
+
 export function createCatalogoService(storage) {
   return {
     async list() {
@@ -37,7 +40,7 @@ export function createCatalogoService(storage) {
         })),
       };
     },
-    async create(tipo, body) {
+    async create(tipo, body, actorId) {
       if (!['facultades', 'categorias'].includes(tipo)) {
         throw new CatalogoError(404, 'El catálogo solicitado no existe.');
       }
@@ -53,7 +56,7 @@ export function createCatalogoService(storage) {
       }
 
       try {
-        const { id, nombre, activo } = await storage.create(tipo, value.nombre);
+        const { id, nombre, activo } = await storage.create(tipo, value.nombre, ...conActor(actorId));
         return { id, nombre, activo };
       } catch (error) {
         const constraints = {
@@ -70,7 +73,7 @@ export function createCatalogoService(storage) {
         throw error;
       }
     },
-    async createCentro(body) {
+    async createCentro(body, actorId) {
       const nombre = validateNombreCatalogo('centros', body?.nombre);
       const facultad = validateFacultadId(body?.facultadId);
 
@@ -99,6 +102,7 @@ export function createCatalogoService(storage) {
           await storage.createCentro(
             nombre.value.nombre,
             facultad.value.facultadId,
+            ...conActor(actorId),
           );
 
         return {
@@ -130,7 +134,7 @@ export function createCatalogoService(storage) {
         throw error;
       }
     },
-    async update(tipo, id, body) {
+    async update(tipo, id, body, actorId) {
       if (!['facultades', 'categorias'].includes(tipo)) {
         throw new CatalogoError(404, 'El catálogo solicitado no existe.');
       }
@@ -165,6 +169,7 @@ export function createCatalogoService(storage) {
           tipo,
           identificador.value.facultadId,
           nombre.value.nombre,
+          ...conActor(actorId),
         );
 
         if (!result) {
@@ -193,7 +198,7 @@ export function createCatalogoService(storage) {
         throw error;
       }
     },
-    async updateCentro(id, body) {
+    async updateCentro(id, body, actorId) {
       const identificador = validateFacultadId(id);
       const nombre = validateNombreCatalogo('centros', body?.nombre);
       const facultad = validateFacultadId(body?.facultadId);
@@ -226,6 +231,7 @@ export function createCatalogoService(storage) {
           identificador.value.facultadId,
           nombre.value.nombre,
           facultad.value.facultadId,
+          ...conActor(actorId),
         );
 
         if (!result) {
@@ -263,7 +269,7 @@ export function createCatalogoService(storage) {
         throw error;
       }
     },
-    async setActivo(tipo, id, body) {
+    async setActivo(tipo, id, body, actorId) {
       if (!['facultades', 'centros', 'categorias'].includes(tipo)) {
         throw new CatalogoError(404, 'El catálogo solicitado no existe.');
       }
@@ -303,11 +309,13 @@ export function createCatalogoService(storage) {
           ? await storage.setFacultadActiva(
               identificador.value.facultadId,
               body.activo,
+              ...conActor(actorId),
             )
           : await storage.setActivo(
               tipo,
               identificador.value.facultadId,
               body.activo,
+              ...conActor(actorId),
             );
 
         if (!result) {

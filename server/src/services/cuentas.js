@@ -9,7 +9,8 @@ export class CuentaError extends Error {
 
 export function createCuentaService(cuentas, { onDeactivated = () => {} } = {}) {
   return {
-    async setRol(cuentaId, rol) {
+    // SCRUM-154 / US-026: actorId identifica al Administrador en la auditoría.
+    async setRol(cuentaId, rol, actorId) {
       if (rol === 'CONSERJE') {
         throw new CuentaError(
           400,
@@ -24,7 +25,7 @@ export function createCuentaService(cuentas, { onDeactivated = () => {} } = {}) 
       let cuenta;
 
       try {
-        cuenta = await cuentas.setRol(cuentaId, rol);
+        cuenta = await cuentas.setRol(cuentaId, rol, ...(actorId ? [actorId] : []));
       } catch (error) {
         if (error.code === 'ULTIMO_ADMINISTRADOR') {
           throw new CuentaError(
@@ -66,7 +67,7 @@ export function createCuentaService(cuentas, { onDeactivated = () => {} } = {}) 
       let cuenta;
 
       try {
-        cuenta = await cuentas.setActivo(cuentaId, activo);
+        cuenta = await cuentas.setActivo(cuentaId, activo, ...(actorId ? [actorId] : []));
       } catch (error) {
         if (error.code === 'ULTIMO_ADMINISTRADOR') {
           throw new CuentaError(

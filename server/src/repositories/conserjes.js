@@ -1,3 +1,4 @@
+import { fijarActor } from './auditoria.js';
 /**
  * SCRUM-143 / US-025: asignacion de Conserjes a facultades.
  */
@@ -13,6 +14,8 @@ export function createConserjeRepository(pool) {
 
     try {
       await client.query('BEGIN');
+      // SCRUM-154 / US-026: el Administrador queda registrado en la auditoría.
+      await fijarActor(client, actorId);
 
       // Compartir el bloqueo administrativo de US-024.
       await client.query(

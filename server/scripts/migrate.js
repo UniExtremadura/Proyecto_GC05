@@ -27,6 +27,7 @@ try {
     '013-revision-solicitudes.sql',
     '014-historial-recuperacion.sql',
     '015-reportes.sql',
+    '016-auditoria-administrativa.sql',
   ];
 
   for (const filename of migrations) {

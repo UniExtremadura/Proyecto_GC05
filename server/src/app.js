@@ -11,6 +11,8 @@ import { createCatalogoRepository } from './repositories/catalogos.js';
 import { CatalogoError } from './services/catalogos.js';
 import { createHistorialRepository } from './repositories/historial.js';
 import { createHistorialService } from './services/historial.js';
+import { createAuditoriaRepository } from './repositories/auditoria.js';
+import { createAuditoriaService, AuditoriaError } from './services/auditoria.js';
 import { createReporteRepository } from './repositories/reportes.js';
 import { motivosReporte, ReporteError, validarReporte } from './services/reportes.js';
 import validator from 'validator';
@@ -62,6 +64,8 @@ export function createApp({
   conserjeStorage,
   solicitudStorage = createSolicitudRepository(),
   historialStorage = createHistorialRepository(),
+  auditoriaStorage = createAuditoriaRepository(),
+  auditoriaLimit = 120,
   reporteStorage = createReporteRepository(),
   avisoLimit = 30,
   recoveryLimit = 30,
@@ -420,6 +424,20 @@ export function createApp({
     conserjes.revoke,
   );
 
+  // SCRUM-154 / US-026: consulta de solo lectura de la auditoría administrativa.
+  // No hay rutas para crear, modificar ni borrar registros: los generan los triggers.
+  const auditoria = createAuditoriaService(auditoriaStorage);
+  app.get(
+    '/api/admin/auditoria',
+    authenticated,
+    requireAdministrador,
+    rateLimit({ windowMs: 60 * 1000, limit: auditoriaLimit, standardHeaders: 'draft-7', legacyHeaders: false,
+      message: { message: 'Demasiadas consultas. Inténtalo más tarde.' } }),
+    async (req, res) => {
+      res.json(await auditoria.list(req.user, req.query));
+    },
+  );
+
   const solicitudes = createSolicitudService(solicitudStorage);
   function requireReportante(req, res, next) {
     if (req.user.rol !== 'USUARIO') {
@@ -555,6 +573,7 @@ export function createApp({
       error instanceof AvisoError ||
       error instanceof CatalogoError ||
       error instanceof CuentaError ||
+      error instanceof AuditoriaError ||
       error instanceof SolicitudError ||
       error instanceof ReporteError
     ) {

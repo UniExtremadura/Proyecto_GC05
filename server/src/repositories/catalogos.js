@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { fijarActor, transaccionAuditada } from './auditoria.js';
 
 // SCRUM-134 / US-023: acceso a los catálogos administrativos.
+// SCRUM-154 / US-026: actorId identifica al Administrador en la auditoría (migración 016).
 export function createCatalogoRepository(pool) {
   if (!pool) {
     return {
@@ -27,7 +29,7 @@ export function createCatalogoRepository(pool) {
 
       return { facultades, centros, categorias };
     },
-    async create(tipo, nombre) {
+    async create(tipo, nombre, actorId) {
       const tablas = {
         facultades: 'facultades',
         categorias: 'categorias',
@@ -38,19 +40,20 @@ export function createCatalogoRepository(pool) {
       }
 
       const id = randomUUID();
-      const { rows } = await pool.query(
+      const { rows } = await transaccionAuditada(pool, actorId, client => client.query(
         `INSERT INTO ${tablas[tipo]} (id, nombre)
          VALUES ($1, $2)
          RETURNING id, nombre, activo`,
         [id, nombre],
-      );
+      ));
       return rows[0];
     },
-    async createCentro(nombre, facultadId) {
+    async createCentro(nombre, facultadId, actorId) {
       const client = await pool.connect();
 
       try {
         await client.query('BEGIN');
+        await fijarActor(client, actorId);
 
         const facultad = await client.query(
           'SELECT id FROM facultades WHERE id = $1 AND activo FOR SHARE',
@@ -81,7 +84,7 @@ export function createCatalogoRepository(pool) {
         client.release();
       }
     },
-    async update(tipo, id, nombre) {
+    async update(tipo, id, nombre, actorId) {
       const tablas = {
         facultades: 'facultades',
         categorias: 'categorias',
@@ -91,21 +94,22 @@ export function createCatalogoRepository(pool) {
         throw new TypeError('Tipo de catálogo no válido.');
       }
 
-      const { rows } = await pool.query(
+      const { rows } = await transaccionAuditada(pool, actorId, client => client.query(
         `UPDATE ${tablas[tipo]}
          SET nombre = $2
          WHERE id = $1
          RETURNING id, nombre, activo`,
         [id, nombre],
-      );
+      ));
 
       return rows[0] ?? null;
     },
-    async updateCentro(id, nombre, facultadId) {
+    async updateCentro(id, nombre, facultadId, actorId) {
       const client = await pool.connect();
 
       try {
         await client.query('BEGIN');
+        await fijarActor(client, actorId);
 
         const facultad = await client.query(
           'SELECT id FROM facultades WHERE id = $1 AND activo FOR SHARE',
@@ -135,7 +139,7 @@ export function createCatalogoRepository(pool) {
         client.release();
       }
     },
-    async setActivo(tipo, id, activo) {
+    async setActivo(tipo, id, activo, actorId) {
       const tablas = {
         centros: 'centros',
         categorias: 'categorias',
@@ -153,17 +157,17 @@ export function createCatalogoRepository(pool) {
         ? 'id, nombre, facultad_id AS "facultadId", activo'
         : 'id, nombre, activo';
 
-      const { rows } = await pool.query(
+      const { rows } = await transaccionAuditada(pool, actorId, client => client.query(
         `UPDATE ${tablas[tipo]}
          SET activo = $2
          WHERE id = $1
          RETURNING ${campos}`,
         [id, activo],
-      );
+      ));
 
       return rows[0] ?? null;
     },
-    async setFacultadActiva(id, activo) {
+    async setFacultadActiva(id, activo, actorId) {
       if (typeof activo !== 'boolean') {
         throw new TypeError('El estado activo debe ser un booleano.');
       }
@@ -172,6 +176,7 @@ export function createCatalogoRepository(pool) {
 
       try {
         await client.query('BEGIN');
+        await fijarActor(client, actorId);
 
         // Bloqueamos la facultad para proteger la comprobación
         // frente a asignaciones concurrentes de conserjes.

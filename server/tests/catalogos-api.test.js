@@ -123,6 +123,8 @@ describe('SCRUM-134 / US-023: creación mediante API', () => {
     expect(storage.create).toHaveBeenCalledWith(
       'facultades',
       'Nueva facultad',
+      // SCRUM-154: el Administrador que actúa llega al repositorio para la auditoría.
+      USER_ID,
     );
   });
 
@@ -179,6 +181,7 @@ describe('SCRUM-134 / US-023: edición mediante API', () => {
       'facultades',
       FACULTAD_ID,
       'Facultad actualizada',
+      USER_ID,
     );
   });
 
@@ -231,6 +234,7 @@ describe('SCRUM-134 / US-023: cambio de estado mediante API', () => {
       'categorias',
       FACULTAD_ID,
       false,
+      USER_ID,
     );
   });
 
@@ -253,6 +257,7 @@ describe('SCRUM-134 / US-023: cambio de estado mediante API', () => {
     expect(storage.setFacultadActiva).toHaveBeenCalledWith(
       FACULTAD_ID,
       true,
+      USER_ID,
     );
   });
 
