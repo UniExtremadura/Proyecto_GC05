@@ -27,8 +27,8 @@ export function catalogoController(storage) {
       try {
         const tipo = req.params.tipo;
         const result = tipo === 'centros'
-          ? await service.createCentro(req.body)
-          : await service.create(tipo, req.body);
+          ? await service.createCentro(req.body, req.user.id)
+          : await service.create(tipo, req.body, req.user.id);
 
         res.status(201).json(result);
       } catch (error) {
@@ -40,8 +40,8 @@ export function catalogoController(storage) {
       try {
         const { tipo, id } = req.params;
         const result = tipo === 'centros'
-          ? await service.updateCentro(id, req.body)
-          : await service.update(tipo, id, req.body);
+          ? await service.updateCentro(id, req.body, req.user.id)
+          : await service.update(tipo, id, req.body, req.user.id);
 
         res.json(result);
       } catch (error) {
@@ -52,7 +52,7 @@ export function catalogoController(storage) {
     async setActivo(req, res, next) {
       try {
         const { tipo, id } = req.params;
-        res.json(await service.setActivo(tipo, id, req.body));
+        res.json(await service.setActivo(tipo, id, req.body, req.user.id));
       } catch (error) {
         next(error);
       }

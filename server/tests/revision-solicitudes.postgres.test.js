@@ -34,6 +34,7 @@ test('SCRUM-145: revisión de solicitudes por Conserjería con PostgreSQL real',
       '011-solicitudes-recuperacion.sql',
       '012-decisiones-solicitudes.sql',
       '013-revision-solicitudes.sql',
+      '014-historial-recuperacion.sql',
     ]) {
       await pool.query(await readFile(new URL(`../db/migrations/${name}`, import.meta.url), 'utf8'));
     }

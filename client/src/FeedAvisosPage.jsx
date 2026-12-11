@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getAvisoOptions, getAvisos } from './api/avisos.js';
+import { ReportarPublicacion } from './ReportarPublicacion.jsx';
 
 // SCRUM-119 / US-015: filtros vacíos = feed completo de avisos activos.
 const SIN_FILTROS = { q: '', categoriaId: '', facultadId: '', centroId: '' };
@@ -291,6 +292,9 @@ export function FeedAvisosPage() {
               <strong>Estado:</strong>{' '}
               {aviso.estado}
             </p>
+
+            {/* SCRUM-151 / US-022-AC-01: reportar un aviso publicado por otra persona. */}
+            <ReportarPublicacion tipo="aviso" publicacionId={aviso.id} descripcion={aviso.descripcion} />
           </article>
         ))}
       </section>

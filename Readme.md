@@ -1,5 +1,59 @@
 # Lost&Found UEx
 
+### Reportar publicaciones (US-022 / SCRUM-80)
+
+- Ejecutar `npm run db:migrate` para crear el registro de reportes.
+- Para conectar el botón de SCRUM-151, usar `getMotivosReporte()` y `crearReporte({ tipo, publicacionId, motivo, comentario })` de `client/src/api/reportes.js`. Los tipos admitidos son `hallazgo` y `aviso`. El comentario admite hasta 1000 caracteres y se exige con el motivo `Otro`.
+- La creación devuelve `201` con `{ reporte }`. Una publicación propia devuelve `403`, una no disponible `404` y un reporte pendiente duplicado `409`. La publicación conserva su estado.
+- En la portada, «Mis reportes» muestra los reportes de la cuenta actual. «Moderar reportes» permite a Administración revisar los reportes y cambiar su estado a Revisado.
+
+Botón de reportar (US-022 / SCRUM-151):
+
+- Cada hallazgo de `#buscar-hallazgos` y cada aviso de `#feed-avisos` tiene el botón «Reportar». Abre un pequeño formulario dentro de la propia tarjeta, sin ocultar la publicación ni el resto de resultados (componente `client/src/ReportarPublicacion.jsx`).
+- Pide un motivo predefinido (Inapropiado, Falso, Datos personales u Otro) y un comentario opcional de hasta 1000 caracteres, con contador. El comentario es obligatorio con «Otro». Valida antes de enviar y no envía dos veces.
+- Con `201` muestra «Reporte enviado. Estado: Pendiente.», recuerda que la publicación sigue visible y que su autor no sabrá quién la ha reportado, y enlaza a «Ver mis reportes» (`#mis-reportes`).
+- Las publicaciones públicas no indican quién es su autor, así que el botón aparece en todas. Si es propia, el servidor responde `403` y se muestra «No puedes reportar una publicación propia.». Con `409` (reporte pendiente duplicado) o `404` se muestra el mensaje del servidor; con `401` se ofrece iniciar sesión.
+- Pruebas: `client/src/ReportarPublicacion.test.jsx` y los casos SCRUM-151 de `client/src/SearchFindingsPage.test.jsx` y `client/src/FeedAvisosPage.test.jsx`.
+
+### Auditoría administrativa — US-026 / SCRUM-153
+
+Pantalla React de solo lectura en `/#auditoria`, accesible desde «Consultar auditoría» en la sección Administración. Comprueba el perfil real antes de consultar, muestra actor, fecha (Europe/Madrid), operación, elemento y estados anterior/posterior desplegables. Incluye filtros, paginación de 20 registros, estados de carga, vacío, error y reintento. Un 401/403 retira los datos y el acceso administrativo. No hay datos de ejemplo ni simulación en producción.
+
+**Contrato confirmado e implementado por SCRUM-154 (Raúl):** la API sigue exactamente la ruta, los parámetros, las enumeraciones y el formato de respuesta siguientes. La adaptación de la pantalla está en `client/src/api/auditoria.js`.
+
+- `GET /api/admin/auditoria`, cookie de sesión del mismo origen, sin caché. No hay POST/PATCH/DELETE ni endpoint adicional de detalle: los estados vienen en cada registro.
+- Parámetros: `pagina` (desde 1), `limite` (20); opcionales `actor` (ID exacto o parte del correo), `operacion`, `elemento` (tipo), `desde` y `hasta` (`YYYY-MM-DD`). Filtros combinados con AND, búsqueda de correo sin distinguir mayúsculas. Fechas inclusivas en Europe/Madrid: convertir en servidor al intervalo desde las 00:00 del primer día hasta, sin incluir, las 00:00 del día posterior al último (respetando horario de verano). Orden estable: fecha descendente y, en empate, ID descendente. Total calculado después de filtrar.
+- Operaciones propuestas: `CREACION`, `EDICION`, `ACTIVACION`, `DESACTIVACION`, `CAMBIO_ROL`, `ASIGNACION` y `REVOCACION`. Tipos: `CUENTA`, `FACULTAD`, `CENTRO`, `CATEGORIA`, `ASIGNACION_CONSERJE`. Un cambio de facultad puede representarse como edición con ambos estados.
+- Respuesta 200 (IDs como cadenas y fecha ISO 8601 con zona horaria):
+
+```json
+{
+  "registros": [{
+    "id": "registro-id", "fecha": "2026-12-04T12:00:00Z",
+    "actor": { "id": "administrador-id", "email": "admin@example.com" },
+    "operacion": "CAMBIO_ROL",
+    "elemento": { "tipo": "CUENTA", "id": "cuenta-id", "nombre": "usuario@example.com" },
+    "anterior": { "rol": "USUARIO" }, "posterior": { "rol": "ADMINISTRADOR" }
+  }],
+  "total": 1, "pagina": 1, "limite": 20
+}
+```
+
+- Estados `anterior`/`posterior`: objeto administrativo plano o `null` cuando no proceda. La interfaz solo admite `email`, `rol`, `activo`, `nombre`, `facultadId`, `facultadNombre`, `centroId`, `categoriaId`, `conserjeId`, `usuarioId`, con valores simples. Nunca renderiza el JSON completo ni HTML del servidor; descarta campos ajenos. El backend debe excluir también secretos y datos privados de solicitudes/avisos **antes de responder**, no depender de este filtrado visual.
+- Respuestas controladas: 400 filtros inválidos, 401 sin sesión, 403 sin rol administrador, 429 límite de consultas, 503 servicio no disponible. Mientras la ruta no exista, un 404 muestra indisponibilidad, nunca un listado vacío ficticio. Una respuesta 200 incompatible muestra error de formato.
+- **Responsabilidad de SCRUM-154:** registrar las operaciones reales automáticamente, conservar su historial al desactivar elementos/cuentas, aplicar autorización en cada petición, validar filtros, consultar/paginar en la base de datos y devolver solo información administrativa. La pantalla no genera registros de auditoría ni modifica el backend de Raúl.
+- Pruebas: `npm.cmd test -- --maxWorkers=2` (incluye `AdminAuditoriaPage.test.jsx` y `api/auditoria.test.jsx`), `npm.cmd run build`, `npm.cmd run test:db` y `npm.cmd run test:monolith`. Las pruebas nuevas simulan el contrato propuesto; no acreditan una conexión real hasta que SCRUM-154 esté implementada.
+
+#### Registro de auditoría y API (US-026 / SCRUM-154)
+
+Requiere la migración `016-auditoria-administrativa.sql` (`npm.cmd run db:migrate`). Crea la tabla `auditoria_administrativa` y los triggers que registran cada cambio en la misma transacción que lo produce. Si la operación falla, no queda ningún registro.
+
+- **Qué se registra (AC-01/AC-02):** creación, edición, activación y desactivación de facultades, centros y categorías; cambios de rol y de estado de las cuentas; y asignación, cambio de facultad y revocación de Conserjes. Al asignar o revocar un Conserje también queda el cambio de rol de su cuenta. Cada registro guarda el actor, la fecha, la operación, el elemento (tipo, id y nombre o correo) y los estados anterior y posterior. Nunca guarda contraseñas, datos del perfil ni información de solicitudes o avisos (AC-06).
+- **Actor:** los repositorios de catálogos, cuentas y asignaciones lo indican con `set_config('lostfound.actor_id', …, true)` dentro de su transacción (`fijarActor` y `transaccionAuditada` en `server/src/repositories/auditoria.js`). Los cambios sin actor administrativo (registro de usuarios, edición del propio perfil, datos sembrados o migraciones) no se auditan.
+- **Solo lectura (AC-04):** no hay rutas para crear, modificar ni borrar registros, y un trigger rechaza en PostgreSQL cualquier `UPDATE`, `DELETE` o `TRUNCATE` sobre la tabla. Las cuentas no se borran, solo se desactivan, así que los registros siguen disponibles después de desactivar una cuenta o un elemento.
+- **Consulta:** `GET /api/admin/auditoria` exige sesión y rol Administrador en cada petición; Usuarios y Conserjes reciben `403` (AC-05). Valida todos los parámetros (`400` ante páginas, límites (1–100), operaciones, elementos o fechas no válidos, rangos invertidos, parámetros desconocidos o repetidos). Filtra y pagina en SQL, con el total calculado después de filtrar. El filtro `actor` admite el id exacto o parte del correo, sin distinguir mayúsculas. Las fechas son días completos en hora peninsular, incluido el cambio de horario. Sin resultados devuelve `registros: []` con `total: 0` (AC-07). Límite de 120 consultas por minuto (`429`).
+- Pruebas: `server/tests/auditoria-api.test.js` (API, con `npm test`) y `server/tests/auditoria.postgres.test.js` (PostgreSQL real, con `npm run test:db`). Esta última recorre el flujo completo y pasa la respuesta real por `listAuditoria` de la pantalla para comprobar que el contrato coincide.
+
 Administrar cuentas y roles (US-024: SCRUM-140, API de Ángel; SCRUM-138, frontend):
 
 - Iniciar sesión con una cuenta `ADMINISTRADOR` y pulsar «Gestionar cuentas y roles» en la sección Administración de la portada. URL directa: `/#administrar-cuentas`. La pantalla identifica la cuenta actual con `GET /api/profile/me` y consulta la API protegida; Usuario, Conserje y demostración no tienen acceso administrativo.
@@ -243,6 +297,211 @@ Solo puede usarla una cuenta Conserje con una facultad activa asignada (tabla `a
 - Los textos deben tener entre 1 y 2000 caracteres y solo se admite el campo indicado; si no, la API responde `400` sin modificar nada. Una solicitud que ya no está `Pendiente` responde `409`: no hay una segunda decisión ni se vuelve a `Pendiente`, tampoco con peticiones simultáneas.
 - Cada decisión se guarda en una sola transacción. Incluye el estado de la solicitud, la traza (solicitud, conserje, fecha, estado anterior, estado nuevo y motivo) y un aviso en `notificaciones` para el Usuario, con el resultado y el motivo o las instrucciones de recogida. Revisar no modifica los datos del Usuario ni los rasgos privados del hallazgo. El Usuario ve el resultado en `#mis-solicitudes` (US-019).
 - Pruebas: `server/tests/revision-solicitudes.test.js` (API, con `npm test`) y `server/tests/revision-solicitudes.postgres.test.js` (PostgreSQL real, con `npm run test:db`).
+
+
+### Consultar el historial de recuperación (US-021 / SCRUM-149, API)
+
+Implementación del registro y consulta del historial de recuperación
+de solicitudes, respetando los permisos del Usuario, Conserje y
+Administrador autorizado.
+
+#### Base de datos
+
+Requiere la migración `014-historial-recuperacion.sql`:
+
+`npm.cmd run db:migrate`
+
+La migración añade dos tablas:
+
+- `solicitud_consultas`: registra cada consulta autorizada, identificando
+  la solicitud, el actor, su rol en ese momento, la fecha y el estado
+  observado.
+- `solicitud_entregas`: registra la entrega vinculada inequívocamente
+  a una solicitud de recuperación. Solo admite una entrega por solicitud
+  y la transición del hallazgo de Activo a Devuelto.
+
+Las creaciones se recuperan de `solicitudes_recuperacion` y las
+decisiones de `solicitud_decisiones`, sin duplicar registros existentes.
+
+Las consultas y entregas se registran dentro de sus correspondientes
+transacciones. Si falla la persistencia, se revierte la operación.
+
+#### Endpoints y permisos
+
+| Método y ruta | Ámbito autorizado |
+|---|---|
+| `GET /api/solicitudes/historial` | Solicitudes correspondientes al ámbito del actor |
+| `GET /api/solicitudes/:id/historial` | Usuario: solicitudes propias |
+| `GET /api/conserjeria/solicitudes/:id/historial` | Conserje: solicitudes de su facultad activa asignada |
+| `GET /api/admin/solicitudes/:id/historial` | Administrador: historial de todas las facultades |
+
+Todas las rutas requieren una sesión válida y una cuenta activa.
+
+El servidor obtiene el rol y la facultad desde PostgreSQL y comprueba
+los permisos dentro de la transacción. No utiliza datos de autorización
+proporcionados por el cliente.
+
+La reasignación de facultades, la revocación de roles y la desactivación
+de cuentas modifican los permisos de acceso sin eliminar los registros
+históricos existentes.
+
+Las rutas devuelven la cabecera `Cache-Control: no-store`.
+
+#### Listado y paginación
+
+`GET /api/solicitudes/historial?limit=20&offset=0`
+
+Parámetros opcionales:
+
+- `limit`: entero entre 1 y 200 (200 por defecto).
+- `offset`: entero no negativo (0 por defecto).
+
+Respuesta HTTP 200:
+
+```json
+{
+  "solicitudes": [
+    {
+      "id": "uuid-solicitud",
+      "hallazgoId": "uuid-hallazgo",
+      "hallazgoDescripcion": "Mochila de prueba",
+      "facultad": "Facultad A",
+      "estado": "Validada",
+      "hallazgoEstado": "Devuelto",
+      "creadaEn": "2026-12-05T10:00:00Z",
+      "decididaEn": "2026-12-05T11:00:00Z"
+    }
+  ]
+}
+```
+
+Las solicitudes se ordenan de la más reciente a la más antigua,
+utilizando su identificador como criterio adicional de ordenación.
+
+Sin resultados se devuelve `{ "solicitudes": [] }`.
+
+Cada solicitud incluida en la respuesta genera un registro de consulta.
+La paginación no incluye un contador total.
+
+#### Contrato del detalle para SCRUM-77
+
+Respuesta HTTP 200:
+
+```json
+{
+  "solicitudId": "uuid-solicitud",
+  "historial": [
+    {
+      "id": "uuid-evento",
+      "fecha": "2026-12-05T11:30:00.000Z",
+      "accion": "ENTREGA",
+      "actor": {
+        "rol": "CONSERJE",
+        "correo": null
+      },
+      "entidad": "HALLAZGO",
+      "estadoAnterior": "Activo",
+      "estadoNuevo": "Devuelto",
+      "motivo": "Entregado por Conserjería tras validar la solicitud de recuperación."
+    }
+  ]
+}
+```
+
+Tipos de eventos:
+
+| Acción | Entidad | Estado anterior | Estado nuevo |
+|---|---|---|---|
+| CREACION | SOLICITUD | null | Pendiente |
+| CONSULTA | SOLICITUD | Estado observado | Estado observado |
+| DECISION | SOLICITUD | Pendiente | Validada o Rechazada |
+| ENTREGA | HALLAZGO | Activo | Devuelto |
+
+El historial se devuelve en orden cronológico ascendente.
+
+El campo `motivo` puede ser null cuando no corresponde.
+
+La entrega modifica el estado del hallazgo, no el estado de la
+solicitud validada. Las demás solicitudes pendientes del mismo
+hallazgo conservan su propio evento de rechazo.
+
+#### Registro, privacidad y seguridad
+
+- Se registran las consultas autorizadas de US-019, US-011 y US-021,
+  tanto de listado como de detalle.
+- Consultar el detalle del historial registra un nuevo evento CONSULTA,
+  incluido en la respuesta.
+- Las consultas rechazadas o sin resultados no generan registros.
+- El historial no permite editar, eliminar ni reabrir solicitudes.
+- Usuario y Conserje únicamente reciben su propio correo electrónico.
+  El correo de otros actores se devuelve como null.
+- El Administrador puede consultar los correos de los actores.
+- Se conserva el rol que tenía el actor cuando realizó la acción,
+  aunque posteriormente cambie de rol.
+- El correo mostrado corresponde al correo actual de la cuenta.
+- No se incluyen campos de justificación de propiedad, rasgos privados,
+  contraseñas ni identificadores internos de los actores.
+- El detalle bloquea primero el hallazgo y después la solicitud,
+  siguiendo el orden utilizado en las decisiones de US-011.
+- Las consultas nuevas utilizan `clock_timestamp()` para registrar
+  el instante de inserción del evento.
+
+#### Respuestas de error
+
+- 400: parámetros de paginación no válidos.
+- 401: sesión inexistente o cuenta desactivada durante la sesión.
+- 403: rol incorrecto o Conserje sin facultad activa asignada.
+- 404: identificador inválido, solicitud inexistente o fuera del ámbito.
+- 503: almacenamiento no disponible.
+- 500: error interno sin exposición de detalles de PostgreSQL.
+
+No existen operaciones POST, PUT, PATCH ni DELETE para modificar
+el historial.
+
+#### Limitaciones técnicas
+
+- No se reconstruyen consultas anteriores a la migración 014 ni
+  entregas antiguas que no quedaron vinculadas inequívocamente
+  a una solicitud.
+- Las creaciones y decisiones previamente almacenadas permanecen
+  disponibles.
+- El listado utiliza paginación por desplazamiento, por lo que
+  nuevas solicitudes entre páginas pueden desplazar resultados.
+- El detalle devuelve todos los eventos de la solicitud.
+- El orden temporal refleja las fechas registradas; no constituye
+  una garantía de orden causal absoluto entre transacciones
+  concurrentes.
+- La protección frente a modificaciones del historial se aplica
+  mediante la API y las restricciones de integridad existentes;
+  no constituye un sistema de auditoría inmutable frente a un
+  administrador directo de PostgreSQL.
+
+#### Pruebas automatizadas
+
+- `server/tests/historial-api.test.js`: 41 pruebas HTTP.
+- `server/tests/historial.postgres.test.js`: 28 subpruebas y una
+  prueba contenedora con PostgreSQL real.
+- Ambas suites están incorporadas a los comandos generales
+  `npm test` y `npm run test:db`, respectivamente.
+
+Se comprueban los criterios US-021-AC-01 a AC-07, la paginación,
+la privacidad, los cambios de permisos, las consultas simultáneas,
+la prevención de entregas duplicadas y la reversión de transacciones
+ante fallos de persistencia.
+
+Primera validación global de SCRUM-149:
+
+- `npm test`: 1041 pruebas superadas en 48 archivos.
+- `npm run test:db`: 166 pruebas superadas.
+- `npm run test:monolith`: 1 prueba superada.
+- Total: 1208 pruebas superadas y 0 fallos.
+- Incremento respecto a IT-05: 70 pruebas contabilizadas.
+
+Tras los ajustes posteriores de bloqueos y precisión temporal,
+las 56 pruebas de PostgreSQL de historial, revisión y consulta
+de solicitudes propias se superaron sin fallos.
+
+
 ### Asignar Conserjes a facultades (US-025 / SCRUM-143)
 
 API administrativa para conceder y revocar el rol Conserje,

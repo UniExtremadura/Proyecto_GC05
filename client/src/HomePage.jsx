@@ -146,6 +146,14 @@ export function HomePage({
                     Mis solicitudes de recuperación
                   </a>
                 </p>
+                <p><a href="#mis-reportes">Mis reportes</a></p>
+                {user.rol === 'USUARIO' && (
+                  <p>
+                    <a href="#historial-recuperacion">
+                      Historial de mis solicitudes
+                    </a>
+                  </p>
+                )}
               </>
             ) : title === 'Avisos de pérdida' && user && !demo ? (
               <>
@@ -179,6 +187,7 @@ export function HomePage({
         <section className="card catalogo-home" aria-labelledby="conserjeria-home-title">
           <h2 id="conserjeria-home-title">Conserjería</h2>
           <a className="button-link" href="#revisar-solicitudes">Revisar solicitudes de recuperación</a>
+          <p><a className="button-link" href="#historial-recuperacion">Historial de recuperación de mi facultad</a></p>
         </section>
       )}
 
@@ -188,7 +197,10 @@ export function HomePage({
           <p>Gestiona las facultades, centros y categorías disponibles en la plataforma.</p>
           <a className="button-link" href="#administrar-catalogos">Gestionar catálogos</a>
           <p><a className="button-link" href="#administrar-cuentas">Gestionar cuentas y roles</a></p>
+          <p><a className="button-link" href="#moderar-reportes">Moderar reportes</a></p>
           <p><a className="button-link" href="#administrar-conserjes">Asignar Conserjes a facultades</a></p>
+          <p><a className="button-link" href="#auditoria">Consultar auditoría</a></p>
+          <p><a className="button-link" href="#historial-recuperacion">Historial de recuperación</a></p>
         </section>
       )}
 

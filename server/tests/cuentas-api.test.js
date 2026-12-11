@@ -160,7 +160,7 @@ describe('SCRUM-140 / US-024: desactivación de cuentas', () => {
 
     expect(response.status).toBe(409);
     expect(response.body.message).toMatch(/administrador activo/i);
-    expect(cuentaStorage.setActivo).toHaveBeenCalledWith(otroId, false);
+    expect(cuentaStorage.setActivo).toHaveBeenCalledWith(otroId, false, USER_ID);
   });
 
 });
@@ -223,7 +223,7 @@ describe('SCRUM-140: validacion y permisos del cambio de estado', () => {
       expect(response.status).toBe(200);
       expect(response.body.activo).toBe(activo);
       expect(cuentaStorage.setActivo)
-        .toHaveBeenCalledWith(cuentaId, activo);
+        .toHaveBeenCalledWith(cuentaId, activo, USER_ID);
     },
   );
 
@@ -353,7 +353,7 @@ describe('SCRUM-140: gestion de roles administrativos', () => {
       expect(response.body.rol).toBe(rol);
       expect(response.body).not.toHaveProperty('password_hash');
       expect(cuentaStorage.setRol)
-        .toHaveBeenCalledWith(cuentaId, rol);
+        .toHaveBeenCalledWith(cuentaId, rol, USER_ID);
     },
   );
 
@@ -487,7 +487,7 @@ describe('SCRUM-140: gestion de roles administrativos', () => {
     expect(response.status).toBe(409);
     expect(response.body.message).toMatch(/administrador activo/i);
     expect(cuentaStorage.setRol)
-      .toHaveBeenCalledWith(cuentaId, 'USUARIO');
+      .toHaveBeenCalledWith(cuentaId, 'USUARIO', USER_ID);
   });
 
   it.each(['ADMINISTRADOR', 'USUARIO'])(

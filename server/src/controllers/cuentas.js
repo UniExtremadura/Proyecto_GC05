@@ -23,6 +23,7 @@ export function cuentaController(cuentas) {
         const resultado = await cuentas.setRol(
           req.params.id,
           req.body.rol,
+          req.user.id,
         );
 
         return res.status(200).json(resultado);

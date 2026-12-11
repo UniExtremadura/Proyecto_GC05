@@ -2,9 +2,12 @@
  * SCRUM-140 / US-024: acceso a las cuentas administradas.
  * Nunca devolver contraseñas ni datos privados del perfil.
  */
+import { fijarActor } from './auditoria.js';
+
 export function createCuentaRepository(pool) {
   return {
-    async setRol(id, rol) {
+    // SCRUM-154 / US-026: actorId queda registrado en la auditoría (migración 016).
+    async setRol(id, rol, actorId) {
       if (!['USUARIO', 'ADMINISTRADOR'].includes(rol)) {
         const error = new Error(
           'Solo se permite gestionar los roles Usuario y Administrador.',
@@ -17,6 +20,7 @@ export function createCuentaRepository(pool) {
 
       try {
         await client.query('BEGIN');
+        await fijarActor(client, actorId);
 
         // Compartir el bloqueo con los cambios de estado.
         await client.query(
@@ -79,11 +83,12 @@ export function createCuentaRepository(pool) {
       }
     },
 
-    async setActivo(id, activo) {
+    async setActivo(id, activo, actorId) {
       const client = await pool.connect();
 
       try {
         await client.query('BEGIN');
+        await fijarActor(client, actorId);
 
         // Serializar las modificaciones administrativas de cuentas.
         await client.query(
