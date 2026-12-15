@@ -156,7 +156,6 @@ export function AdminCuentasPage({ onAccountChange }) {
         <a href="#app">Volver al inicio</a>
       </header>
       <section className="card" aria-labelledby="cuentas-title">
-        <span className="eyebrow">ADMINISTRACIÓN</span>
         <h1 id="cuentas-title">Cuentas y roles</h1>
         <p className="help">Busca una cuenta y gestiona su acceso. Desactivar conserva sus publicaciones y su historial.</p>
         {status === 'unauthenticated' && <div role="alert" className="error"><p>Tu sesión ha caducado. Inicia sesión de nuevo.</p><a href="#inicio-sesion">Iniciar sesión</a></div>}

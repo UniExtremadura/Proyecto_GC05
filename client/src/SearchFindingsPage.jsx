@@ -187,10 +187,6 @@ export function SearchFindingsPage() {
       </header>
 
       <section className="hero" aria-labelledby="search-title">
-        <span className="eyebrow">
-          OBJETOS ENCONTRADOS · CAMPUS UEx
-        </span>
-
         <h1 id="search-title">
           Buscar objetos encontrados
         </h1>
@@ -357,94 +353,102 @@ export function SearchFindingsPage() {
           !error &&
           results.hallazgos.map(hallazgo => (
             <article
-              className="card"
+              className="card publicacion"
               key={hallazgo.id}
             >
               {hallazgo.imagenes?.length > 0 && (
-                <div>
+                <div className={`publicacion-fotos fotos-${Math.min(hallazgo.imagenes.length, 3)}`}>
                   {hallazgo.imagenes.map((imagen, index) => (
                     <img
                       key={imagen}
                       src={imagen}
                       alt={`Imagen del hallazgo ${index + 1}`}
                       loading="lazy"
+                      decoding="async"
                     />
                   ))}
                 </div>
               )}
 
-              <p>
-                <strong>
-                  Categoría:
-                </strong>{' '}
-                {hallazgo.categoria?.nombre}
-              </p>
+              <div className="publicacion-cuerpo">
+                <h2>
+                  {hallazgo.descripcion}
+                </h2>
 
-              <p>
-                <strong>
-                  Facultad:
-                </strong>{' '}
-                {hallazgo.facultad?.nombre}
-              </p>
-
-              <h2>
-                {hallazgo.descripcion}
-              </h2>
-
-              <p>
-                <strong>
-                  Fecha:
-                </strong>{' '}
-                {formatDate(hallazgo.fechaHallazgo)}
-              </p>
-
-              <p>
-                <strong>
-                  Estado:
-                </strong>{' '}
-                {hallazgo.estado}
-              </p>
-
-              {hallazgo.ubicacion && (
-                <div>
+                <div className="publicacion-datos">
                   <p>
                     <strong>
-                      Ubicación:
-                    </strong>
+                      Categoría:
+                    </strong>{' '}
+                    {hallazgo.categoria?.nombre}
                   </p>
-
-                  {hallazgo.ubicacion.puntoEntrega && (
-                    <p>
-                      Punto de entrega:{' '}
-                      {hallazgo.ubicacion.puntoEntrega}
-                    </p>
-                  )}
 
                   <p>
-                    Coordenadas aproximadas:{' '}
-                    {hallazgo.ubicacion.latitud},{' '}
-                    {hallazgo.ubicacion.longitud}
+                    <strong>
+                      Facultad:
+                    </strong>{' '}
+                    {hallazgo.facultad?.nombre}
+                  </p>
+
+                  <p>
+                    <strong>
+                      Fecha:
+                    </strong>{' '}
+                    {formatDate(hallazgo.fechaHallazgo)}
+                  </p>
+
+                  <p>
+                    <strong>
+                      Estado:
+                    </strong>{' '}
+                    {hallazgo.estado}
                   </p>
                 </div>
-              )}
 
-              {/* SCRUM-127 / US-018-AC-01: solo se ofrece para hallazgos Activos. */}
-              {hallazgo.estado === 'Activo' && (
-                <button
-                  type="button"
-                  onClick={() => setSolicitando(hallazgo)}
-                  aria-label={`Solicitar la recuperación de: ${hallazgo.descripcion}`}
-                >
-                  Solicitar recuperación
-                </button>
-              )}
+                {hallazgo.ubicacion && (
+                  <div className="publicacion-ubicacion">
+                    <p>
+                      <strong>
+                        Ubicación:
+                      </strong>
+                    </p>
 
-              {/* SCRUM-151 / US-022-AC-01: reportar un hallazgo publicado por otra persona. */}
-              <ReportarPublicacion
-                tipo="hallazgo"
-                publicacionId={hallazgo.id}
-                descripcion={hallazgo.descripcion}
-              />
+                    {hallazgo.ubicacion.puntoEntrega && (
+                      <p>
+                        Punto de entrega:{' '}
+                        {hallazgo.ubicacion.puntoEntrega}
+                      </p>
+                    )}
+
+                    <p>
+                      Coordenadas aproximadas:{' '}
+                      {hallazgo.ubicacion.latitud},{' '}
+                      {hallazgo.ubicacion.longitud}
+                    </p>
+                  </div>
+                )}
+
+                {/* Acción principal (solicitar) y, aparte y en segundo plano, reportar. */}
+                <div className="publicacion-acciones">
+                  {/* SCRUM-127 / US-018-AC-01: solo se ofrece para hallazgos Activos. */}
+                  {hallazgo.estado === 'Activo' && (
+                    <button
+                      type="button"
+                      onClick={() => setSolicitando(hallazgo)}
+                      aria-label={`Solicitar la recuperación de: ${hallazgo.descripcion}`}
+                    >
+                      Solicitar recuperación
+                    </button>
+                  )}
+
+                  {/* SCRUM-151 / US-022-AC-01: reportar un hallazgo publicado por otra persona. */}
+                  <ReportarPublicacion
+                    tipo="hallazgo"
+                    publicacionId={hallazgo.id}
+                    descripcion={hallazgo.descripcion}
+                  />
+                </div>
+              </div>
             </article>
           ))}
       </section>

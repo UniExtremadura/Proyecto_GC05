@@ -147,7 +147,6 @@ export function AdminCatalogosPage() {
         <a href="#app">Volver al inicio</a>
       </header>
       <section className="card" aria-labelledby="catalogos-title">
-        <span className="eyebrow">ADMINISTRACIÓN</span>
         <h1 id="catalogos-title">Facultades, centros y categorías</h1>
         <p className="help">Gestiona las opciones disponibles al publicar. Los elementos inactivos conservan sus datos históricos.</p>
 

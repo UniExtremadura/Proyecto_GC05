@@ -139,7 +139,6 @@ export function AdminConserjesPage({ onAccountChange }) {
         <a href="#app">Volver al inicio</a>
       </header>
       <section className="card" aria-labelledby="conserjes-title">
-        <span className="eyebrow">ADMINISTRACIÓN</span>
         <h1 id="conserjes-title">Conserjes y facultades</h1>
         <p className="help">Cada Conserje trabaja en una sola facultad. Cambiar o quitar una asignación no borra sus hallazgos, avisos ni solicitudes.</p>
         {status === 'unauthenticated' && <div role="alert" className="error"><p>Tu sesión ha caducado. Inicia sesión de nuevo.</p><a href="#inicio-sesion">Iniciar sesión</a></div>}

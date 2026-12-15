@@ -89,7 +89,6 @@ export function AdminAuditoriaPage({ onAccountChange }) {
   return <main className="admin-auditoria">
     <header className="home-header"><a className="brand" href="#app">Lost&Found UEx</a><a href="#app">Volver al inicio</a></header>
     <section className="card" aria-labelledby="auditoria-title">
-      <span className="eyebrow">ADMINISTRACIÓN</span>
       <h1 id="auditoria-title">Auditoría administrativa</h1>
       <p className="help">Consulta quién realizó cada cambio administrativo y cuándo. Los registros son de solo lectura.</p>
       {status === 'unauthenticated' && <div role="alert" className="error"><p>Tu sesión ha caducado. Inicia sesión de nuevo.</p><a href="#inicio-sesion">Iniciar sesión</a></div>}

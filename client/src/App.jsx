@@ -21,16 +21,22 @@ import { AdminConserjesPage } from './AdminConserjesPage.jsx';
 import { HistorialPage } from './HistorialPage.jsx';
 import { ReportesPage } from './ReportesPage.jsx';
 import { ACCOUNT_DEACTIVATED_MESSAGE } from './api/login.js';
+import { AppShell, recordarRol, rolRecordado } from './AppShell.jsx';
 
 const PUBLIC_HASHES = new Set(['', '#portada', '#registro', '#inicio-sesion', '#recuperar-contrasena']);
 
 /** Navegación de registro, inicio de sesión, perfil y cierre de sesión. */
 export function App() {
   const [hash, setHash] = useState(() => window.location.hash);
-  const [user, setUser] = useState(null);
+  const [user, setUserState] = useState(null);
   const [demo, setDemo] = useState(false);
   const [notice, setNotice] = useState('');
   const [accountDisabled, setAccountDisabled] = useState(false);
+  // El rol se recuerda en la pestaña para mantener el menú al recargar; no da permisos.
+  const setUser = account => {
+    setUserState(account);
+    recordarRol(account?.rol ?? null);
+  };
   const privateRoute = !PUBLIC_HASHES.has(hash) && !hash.startsWith('#restablecer-contrasena');
   const watchSession = !demo && !accountDisabled && (!!user || privateRoute);
 
@@ -106,6 +112,14 @@ export function App() {
     navigate('#app');
   }
 
+  function privada(page) {
+    return (
+      <AppShell hash={hash} rol={user?.rol ?? rolRecordado()} email={user?.email} demo={demo} onLogout={closed}>
+        {page}
+      </AppShell>
+    );
+  }
+
   // Los enlaces del correo deben abrirse también si hay estado de usuario en memoria.
   if (hash === '#recuperar-contrasena') return <ForgotPasswordForm />;
   if (hash === '#restablecer-contrasena' || hash.startsWith('#restablecer-contrasena?')) {
@@ -133,87 +147,88 @@ export function App() {
   // Perfil real: el backend comprueba que exista una sesión válida.
   // No se permite consultar el perfil desde la demostración.
   if (hash === '#perfil' && !demo && !accountDisabled) {
-    return <ProfilePage />;
+    return privada(<ProfilePage />);
   }
 
   // US-008: publicar un hallazgo. El backend exige una sesión válida.
   if (hash === '#publicar-hallazgo' && !demo && !accountDisabled) {
-    return <PublishFindingPage />;
+    return privada(<PublishFindingPage />);
   }
 
   // US-010: gestionar los hallazgos propios.
   if (hash === '#mis-hallazgos' && !demo && !accountDisabled) {
-    return <MyFindingsPage />;
+    return privada(<MyFindingsPage />);
   }
 
   // US-009: buscar hallazgos.
   if (hash === '#buscar-hallazgos' && !demo && !accountDisabled) {
-    return <SearchFindingsPage />;
+    return privada(<SearchFindingsPage />);
   }
 
   // US-013: publicar un aviso de pérdida.
   if (hash === '#publicar-aviso' && !demo && !accountDisabled) {
-    return <PublishLostNoticePage />;
+    return privada(<PublishLostNoticePage />);
   }
 
     // SCRUM-57 / US-014: consultar el feed de avisos.
   if (hash === '#feed-avisos' && !demo && !accountDisabled) {
-    return <FeedAvisosPage />;
+    return privada(<FeedAvisosPage />);
   }
 
   if (hash === '#cerrar-avisos' && !demo && !accountDisabled) {
-    return <CloseNoticesPage />;
+    return privada(<CloseNoticesPage />);
   }
 
   // SCRUM-60 / US-016: mis avisos de pérdida y su edición.
   if (hash === '#mis-avisos' && !demo && !accountDisabled) {
-    return <MyLostNoticesPage />;
+    return privada(<MyLostNoticesPage />);
   }
 
   // SCRUM-130 / US-019: estado de mis solicitudes de recuperación.
   if (hash === '#mis-solicitudes' && !demo && !accountDisabled) {
-    return <MyRequestsPage />;
+    return privada(<MyRequestsPage />);
   }
 
   if (hash === '#mis-reportes' && !demo && !accountDisabled) {
-    return <ReportesPage key="propios" />;
+    return privada(<ReportesPage key="propios" />);
   }
   if (hash === '#moderar-reportes' && !demo && !accountDisabled) {
-    return <ReportesPage key="moderacion" moderacion />;
+    return privada(<ReportesPage key="moderacion" moderacion />);
   }
 
   if (hash === '#revisar-solicitudes' && !demo && !accountDisabled) {
-    return <ReviewRequestsPage />;
+    return privada(<ReviewRequestsPage />);
   }
 
   // SCRUM-132 / US-023: la API comprueba permisos también al abrir esta URL directamente.
   if (hash === '#administrar-catalogos' && !demo && !accountDisabled) {
-    return <AdminCatalogosPage />;
+    return privada(<AdminCatalogosPage />);
   }
 
   // SCRUM-138 / US-024: identificación y permisos se comprueban con la sesión real.
   if (hash === '#administrar-cuentas' && !demo && !accountDisabled) {
-    return <AdminCuentasPage onAccountChange={setUser} />;
+    return privada(<AdminCuentasPage onAccountChange={setUser} />);
   }
 
   // SCRUM-73 / US-025: la API comprueba otra vez que quien entra es administrador.
   if (hash === '#administrar-conserjes' && !demo && !accountDisabled) {
-    return <AdminConserjesPage onAccountChange={setUser} />;
+    return privada(<AdminConserjesPage onAccountChange={setUser} />);
   }
 
   // SCRUM-153 / US-026: la API debe exigir sesión y rol administrador.
   if (hash === '#auditoria' && !demo && !accountDisabled) {
-    return <AdminAuditoriaPage onAccountChange={setUser} />;
+    return privada(<AdminAuditoriaPage onAccountChange={setUser} />);
   }
 
   // SCRUM-77 / US-021: el servidor limita qué historial ve cada rol.
   if (hash === '#historial-recuperacion' && !demo && !accountDisabled) {
-    return <HistorialPage onAccountChange={setUser} />;
+    return privada(<HistorialPage onAccountChange={setUser} />);
   }
 
   // Portada pública o pantalla del usuario autenticado.
-  return (
+  const portada = (
     <HomePage
+      conShell={!!user}
       user={user}
       demo={demo}
       onLogout={closed}
@@ -222,4 +237,5 @@ export function App() {
       noticeError={accountDisabled}
     />
   );
+  return user ? privada(portada) : portada;
 }

@@ -165,10 +165,6 @@ export function FeedAvisosPage() {
       </header>
 
       <section className="hero" aria-labelledby="feed-title">
-        <span className="eyebrow">
-          AVISOS DE PÉRDIDA · CAMPUS UEx
-        </span>
-
         <h1 id="feed-title">Feed de avisos de pérdida</h1>
 
         <p>
@@ -263,7 +259,7 @@ export function FeedAvisosPage() {
         )}
 
         {!loading && !error && results.avisos.map(aviso => (
-          <article className="card" key={aviso.id}>
+          <article className="card publicacion publicacion-aviso" key={aviso.id}>
             <h2>{aviso.descripcion}</h2>
 
             <p>
@@ -294,7 +290,9 @@ export function FeedAvisosPage() {
             </p>
 
             {/* SCRUM-151 / US-022-AC-01: reportar un aviso publicado por otra persona. */}
-            <ReportarPublicacion tipo="aviso" publicacionId={aviso.id} descripcion={aviso.descripcion} />
+            <div className="publicacion-acciones">
+              <ReportarPublicacion tipo="aviso" publicacionId={aviso.id} descripcion={aviso.descripcion} />
+            </div>
           </article>
         ))}
       </section>
