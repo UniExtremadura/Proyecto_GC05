@@ -10,7 +10,7 @@ Como usuario de Lost&Found UEx, quiero solicitar formalmente la recuperación de
 - **Prioridad:** Must
 - **Estimación:** 43 h-p
 - **Incertidumbre:** Media
-- **Predecesoras:** EP-001, EP-002
+- **Predecesoras:** EP-001, EP-002 y EP-005 (solo US-025, para US-011)
 - **Plan inicial:** IT-04, IT-05 e IT-06
 
 La recuperación formal comienza desde un hallazgo activo. La aplicación almacena la solicitud, permite su revisión por un Conserje de la facultad correspondiente y registra la decisión. Esta épica no gestiona la entrega física ni permite contacto directo entre Usuarios.
@@ -32,7 +32,7 @@ Como conserje asignado a la facultad de un hallazgo, quiero revisar y validar o 
 - **US-011-AC-01:** El Conserje puede consultar únicamente las solicitudes de recuperación en estado `Pendiente` asociadas a hallazgos de su facultad asignada.
 - **US-011-AC-02:** Cada solicitud muestra el hallazgo relacionado y la información aportada por el Usuario para demostrar la propiedad, sin exponerla en listados o vistas públicas.
 - **US-011-AC-03:** El Conserje puede revisar el detalle de una solicitud sin modificar los datos aportados por el Usuario ni los rasgos identificativos privados del hallazgo.
-- **US-011-AC-04:** El Conserje puede validar una solicitud `Pendiente`; al hacerlo, la solicitud pasa a `Validada` y el hallazgo relacionado puede pasar a `Devuelto` cuando se complete la entrega.
+- **US-011-AC-04:** El Conserje puede validar una solicitud `Pendiente`, que pasa a `Validada`. Cuando el objeto se entrega, el Conserje registra la entrega de esa solicitud validada y el hallazgo pasa de `Activo` a `Devuelto`.
 - **US-011-AC-05:** El Conserje puede rechazar una solicitud `Pendiente` e indicar un motivo comprensible; al hacerlo, la solicitud pasa a `Rechazada`.
 - **US-011-AC-06:** Una solicitud `Validada` o `Rechazada` no puede volver a `Pendiente` ni recibir una segunda decisión mediante esta funcionalidad.
 - **US-011-AC-07:** Después de validar o rechazar una solicitud, el sistema registra un aviso dirigido al Usuario con el resultado y, cuando corresponda, el motivo o las instrucciones de recogida definidas por el Conserje.
@@ -48,6 +48,13 @@ Como conserje asignado a la facultad de un hallazgo, quiero revisar y validar o 
 - Verificar que se genera un aviso al Usuario y que se conserva la trazabilidad de cada decisión.
 - Verificar el rechazo de accesos y decisiones por Usuarios, Conserjes de otra facultad y cuentas sin permisos.
 - Cumplir G-03, S-04, R-04, R-05, R-07, R-08, R-09, R-11 y las decisiones D-04, D-07 y D-08.
+
+#### Implementación final
+
+- El Conserje revisa las solicitudes en la pantalla «Revisar solicitudes». El listado admite filtrar por estado y solo incluye solicitudes de hallazgos de su facultad asignada.
+- Al validar hay que indicar las instrucciones de recogida, y al rechazar, el motivo. Ambos textos tienen un máximo de 2000 caracteres.
+- La entrega se registra con `POST /api/conserjeria/solicitudes/:id/entrega`. Solo se admite para solicitudes `Validada` con el hallazgo `Activo`, una vez por solicitud, y deja constancia en el historial del hallazgo (decisión D-22).
+- **Pendiente:** la pantalla «Revisar solicitudes» todavía no ofrece la acción de registrar la entrega; de momento solo está disponible en la API.
 
 ### US-018 — Solicitar la recuperación de un hallazgo
 
@@ -117,7 +124,7 @@ Como Usuario que ha solicitado una recuperación, quiero recibir un aviso cuando
 - **US-020-AC-01:** Cuando una solicitud pasa de `Pendiente` a `Validada` o `Rechazada`, el sistema genera un aviso dirigido al Usuario solicitante.
 - **US-020-AC-02:** El aviso identifica la solicitud, el resultado y la fecha de la decisión.
 - **US-020-AC-03:** El aviso incluye el motivo del rechazo o las instrucciones de recogida cuando el Conserje los haya indicado.
-- **US-020-AC-04:** El sistema registra el aviso como `Emitido` sin afirmar que el Usuario lo haya leído.
+- **US-020-AC-04:** El sistema registra el aviso como emitido y no leído, sin afirmar que el Usuario lo haya leído.
 - **US-020-AC-05:** No se genera un aviso de decisión si la operación no cambia el estado de la solicitud.
 - **US-020-AC-06:** El aviso no expone la información justificativa privada ni datos de otros Usuarios.
 
@@ -127,6 +134,11 @@ Como Usuario que ha solicitado una recuperación, quiero recibir un aviso cuando
 - Verificar que no se generan avisos duplicados ante reintentos o estados sin cambios.
 - Verificar la privacidad del contenido del aviso y su estado `Emitido`.
 - Cumplir R-07, R-08, R-09, R-11 y D-07.
+
+#### Implementación final
+
+- El aviso se guarda en la tabla `notificaciones` (tipo `SOLICITUD_VALIDADA` o `SOLICITUD_RECHAZADA`, no leído) en la misma transacción que la decisión, y además se envía por correo al servidor local de pruebas (Mailpit).
+- La aplicación no tiene una bandeja de notificaciones: el Usuario consulta el resultado, el motivo o las instrucciones en «Mis solicitudes» (US-019), según la decisión D-22.
 
 ### US-021 — Consultar el historial de recuperación
 
@@ -155,6 +167,11 @@ Como Usuario, Conserje o Administrador autorizado, quiero consultar el historial
 - Verificar que los registros permanecen disponibles después de una decisión y no pueden modificarse desde la consulta.
 - Cumplir R-05, R-07, R-08, R-09, R-11 y D-04.
 
+#### Implementación final
+
+- El historial reúne cuatro tipos de evento: creación de la solicitud, consultas autorizadas, decisión y entrega del objeto.
+- Hay una vista por ámbito: el Usuario ve sus solicitudes, el Conserje las de su facultad y el Administrador todas. Ninguna permite modificar datos.
+
 ### US-022 — Reportar una publicación inapropiada
 
 Como Usuario autenticado, quiero reportar un hallazgo o un aviso de pérdida que considere inapropiado, falso o expuesto de forma indebida, para que la Administración pueda revisarlo y mantener la confianza en la aplicación.
@@ -167,7 +184,7 @@ Como Usuario autenticado, quiero reportar un hallazgo o un aviso de pérdida que
 
 #### Criterios de aceptación
 
-- **US-022-AC-01:** El Usuario autenticado puede reportar desde el detalle un hallazgo o un aviso de pérdida publicado por otra persona.
+- **US-022-AC-01:** El Usuario autenticado puede reportar un hallazgo o un aviso de pérdida publicado por otra persona desde su tarjeta en el listado de hallazgos o en el feed de avisos.
 - **US-022-AC-02:** El sistema no permite reportar una publicación propia.
 - **US-022-AC-03:** El Usuario debe seleccionar un motivo predefinido y puede añadir un comentario.
 - **US-022-AC-04:** El sistema exige un comentario cuando el motivo es `Otro` y valida su longitud.
@@ -183,6 +200,12 @@ Como Usuario autenticado, quiero reportar un hallazgo o un aviso de pérdida que
 - Verificar que la publicación continúa visible y que la identidad del denunciante permanece protegida.
 - Cumplir R-03, R-04, R-05, R-07, R-09 y R-11.
 
+#### Implementación final
+
+- Motivos predefinidos: «Inapropiado», «Falso», «Datos personales» y «Otro». El comentario admite hasta 1000 caracteres.
+- Solo pueden reportar las cuentas con rol Usuario (decisión D-23). El Usuario consulta sus reportes y su estado en la pantalla de reportes.
+- Además de lo previsto, el Administrador puede listar todos los reportes y marcarlos como revisados (`Pendiente → Revisado`). Revisar un reporte no oculta ni modifica la publicación.
+
 ## Trazabilidad de la épica
 
 | Elemento | Referencia |
@@ -192,9 +215,9 @@ Como Usuario autenticado, quiero reportar un hallazgo o un aviso de pérdida que
 | Alcance | S-04 — Solicitud y validación de recuperación |
 | Indicadores | M-03 — Solicitud de recuperación; M-05 — Roles y alcance |
 | Historias | US-011, US-018, US-019, US-020, US-021 y US-022 |
-| Estados | Solicitud: `Pendiente → Validada` o `Pendiente → Rechazada`; aviso: `Emitido`; reporte: `Pendiente` |
+| Estados | Solicitud: `Pendiente → Validada` o `Pendiente → Rechazada`; hallazgo tras la entrega: `Activo → Devuelto`; aviso de decisión: emitido y no leído; reporte: `Pendiente → Revisado` |
 | Información privada | Información justificativa, motivos de rechazo, instrucciones de recogida y datos restringidos |
 | Separación funcional | Los avisos de pérdida de EP-003 no crean solicitudes ni participan en la validación |
 | Entrega física | Se realiza fuera de la aplicación según las instrucciones del Conserje |
 | Restricciones | R-03, R-04, R-05, R-07, R-08, R-09 y R-11 |
-| Decisiones | D-04, D-07, D-08, D-09 y D-11 |
+| Decisiones | D-04, D-07, D-08, D-09, D-12, D-22 y D-23 |

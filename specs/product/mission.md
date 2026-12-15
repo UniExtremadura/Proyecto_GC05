@@ -7,8 +7,9 @@ objetos perdidos y encontrados en la Universidad de Extremadura.
 
 El producto organiza dos necesidades relacionadas, pero distintas:
 
-1. **Hallazgos de Conserjería:** objetos encontrados y depositados en una
-   facultad, que el personal de Conserjería registra y gestiona.
+1. **Hallazgos de Conserjería:** objetos encontrados y entregados en una
+   facultad, publicados por quien los encuentra o por el personal de
+   Conserjería, que revisa las solicitudes para recuperarlos.
 2. **Avisos de pérdida:** comunicaciones publicadas por los usuarios cuando
    han perdido un objeto y no lo encuentran entre los hallazgos disponibles.
 
@@ -44,14 +45,14 @@ El sistema diferencia exactamente tres roles:
 
 | Rol | Necesidad y responsabilidad |
 |---|---|
-| **Usuario** | Buscar hallazgos, solicitar su recuperación, consultar sus solicitudes, publicar avisos de pérdida y gestionar sus propios avisos. |
+| **Usuario** | Buscar hallazgos, publicar los objetos que encuentra, solicitar la recuperación de un hallazgo, consultar sus solicitudes, publicar y gestionar sus avisos de pérdida y reportar publicaciones inapropiadas. |
 | **Conserje** | Registrar y gestionar hallazgos de la facultad asignada, revisar solicitudes asociadas y validar o rechazar recuperaciones. |
-| **Administrador** | Gestionar cuentas, roles, facultades, centros, categorías, asignaciones de Conserjes y auditoría del sistema. |
+| **Administrador** | Gestionar cuentas, roles, facultades, centros, categorías, asignaciones de Conserjes, reportes de publicaciones y auditoría del sistema. |
 
 El acceso y las operaciones se limitan tanto por el rol como por el ámbito
 correspondiente. En particular, un Conserje solo puede operar sobre la
-facultad que tiene asignada, y un Usuario no puede publicar hallazgos ni
-validar solicitudes.
+facultad que tiene asignada, y un Usuario no puede validar solicitudes ni
+registrar entregas (decisiones D-04 y D-21).
 
 ## Propuesta de valor
 

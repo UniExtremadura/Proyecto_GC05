@@ -45,6 +45,11 @@ Como Usuario autenticado, quiero publicar un aviso sobre un objeto que he perdid
 - Verificar que publicar el aviso no crea un hallazgo ni una solicitud de recuperación.
 - Cumplir R-03, R-04, R-05, R-07, R-09, R-12 y A-07.
 
+#### Implementación final
+
+- Hay que indicar una facultad o un centro (al menos uno de los dos). La fecha aproximada no puede ser futura.
+- El correo y el teléfono de contacto son opcionales y se guardan como datos privados junto a los rasgos identificativos. En esta versión solo los ve el autor del aviso: ninguna vista los muestra a otras personas, de acuerdo con D-08.
+
 ### US-014 — Consultar el feed de avisos
 
 Como Usuario, quiero consultar los avisos de pérdida activos, para comprobar si alguien ha encontrado un objeto parecido o conocer pérdidas comunicadas en mi entorno.
@@ -149,6 +154,11 @@ Como Usuario que ha publicado un aviso de pérdida, quiero cerrarlo cuando recup
 - Verificar que el historial permanece disponible sin reactivar el aviso.
 - Cumplir R-05, R-07, R-09, R-11 y R-12.
 
+#### Aclaraciones
+
+- El motivo del cierre es obligatorio: un texto libre de 1 a 500 caracteres (por ejemplo, «objeto recuperado» o «búsqueda cancelada»).
+- El autor cierra sus avisos desde la pantalla de gestión de cierre, que lista todos sus avisos con su estado.
+
 ## Trazabilidad de la épica
 
 | Elemento | Referencia |
@@ -163,4 +173,4 @@ Como Usuario que ha publicado un aviso de pérdida, quiero cerrarlo cuando recup
 | Información privada | Rasgos identificativos privados y datos de contacto no autorizados |
 | Separación funcional | El aviso no crea hallazgos, solicitudes de recuperación ni validaciones de Conserjería |
 | Restricciones | R-03, R-04, R-05, R-07, R-09, R-11 y R-12 |
-| Decisiones | D-02, D-04, D-09 y D-11 |
+| Decisiones | D-02, D-04, D-08 y D-09 |
