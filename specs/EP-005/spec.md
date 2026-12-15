@@ -10,7 +10,7 @@ Como Administrador de Lost&Found UEx, quiero gestionar las cuentas, los roles, l
 - **Prioridad:** Must
 - **Estimación:** 31 h-p
 - **Incertidumbre:** Media
-- **Predecesoras:** EP-001, EP-002, EP-003, EP-004
+- **Predecesoras:** EP-001 (hasta IT-04 e IT-05 se usan datos semilla de facultades, categorías y roles; decisión D-13)
 - **Plan inicial:** IT-04, IT-05 e IT-06
 
 La administración diferencia exactamente los roles Usuario, Conserje y Administrador. Cada Conserje debe estar asignado a una facultad concreta y solo puede gestionar hallazgos y solicitudes asociados a ella. La administración no sustituye la validación ordinaria de solicitudes por parte del Conserje correspondiente.
@@ -45,6 +45,11 @@ Como Administrador, quiero gestionar las facultades, los centros y las categorí
 - Verificar que las publicaciones históricas conservan sus referencias aunque el elemento se desactive.
 - Cumplir R-03, R-04, R-05, R-07, R-09 y A-03.
 
+#### Implementación final
+
+- Las facultades y categorías tienen un nombre único. Cada centro pertenece a una facultad y su nombre es único dentro de ella.
+- Desactivar un elemento no lo borra: las publicaciones que lo referencian lo conservan.
+
 ### US-024 — Gestionar cuentas y roles
 
 Como Administrador, quiero consultar y administrar las cuentas y sus roles, para controlar el acceso a las funciones de Usuario, Conserje y Administrador.
@@ -59,7 +64,7 @@ Como Administrador, quiero consultar y administrar las cuentas y sus roles, para
 
 - **US-024-AC-01:** El Administrador puede consultar un listado paginado de cuentas con correo, roles, estado y fecha de alta, aplicando los controles de privacidad definidos.
 - **US-024-AC-02:** El Administrador puede buscar cuentas por correo y filtrarlas por rol y estado.
-- **US-024-AC-03:** Una cuenta nueva tiene el rol `Usuario`; el Administrador puede conceder o revocar los roles `Conserje` y `Administrador` conforme a las reglas del sistema.
+- **US-024-AC-03:** Una cuenta nueva tiene el rol `Usuario` y cada cuenta tiene un único rol. Desde la gestión de cuentas, el Administrador concede o retira el rol `Administrador`; el rol `Conserje` se concede y se revoca desde las asignaciones de facultades (US-025).
 - **US-024-AC-04:** El Administrador puede activar o desactivar una cuenta sin eliminar físicamente sus publicaciones, solicitudes ni historial.
 - **US-024-AC-05:** La desactivación invalida las sesiones activas y bloquea nuevos accesos de la cuenta.
 - **US-024-AC-06:** El sistema impide desactivar o retirar el rol Administrador del último Administrador activo.
@@ -73,6 +78,11 @@ Como Administrador, quiero consultar y administrar las cuentas y sus roles, para
 - Verificar la protección del último Administrador activo y el rechazo de la desactivación propia.
 - Verificar que una cuenta desactivada no puede iniciar sesión y que conserva su información histórica.
 - Cumplir R-03, R-05, R-07, R-09 y A-07.
+
+#### Implementación final
+
+- El listado permite buscar por correo y filtrar por rol y por estado.
+- No se puede convertir directamente un Conserje en Administrador: antes hay que revocar su asignación (US-025).
 
 ### US-025 — Asignar Conserjes a facultades
 
@@ -103,6 +113,11 @@ Como Administrador, quiero asignar cada cuenta con rol Conserje a una facultad c
 - Verificar que el Conserje no obtiene permisos administrativos ni acceso a otra facultad.
 - Cumplir R-03, R-05, R-07, R-08, R-09, R-11 y D-04.
 
+#### Implementación final
+
+- Cada Conserje tiene una única facultad asignada. No se puede convertir directamente un Administrador en Conserje.
+- La reasignación tiene efecto en la siguiente operación del Conserje, sin necesidad de volver a iniciar sesión.
+
 ### US-026 — Consultar la auditoría administrativa
 
 Como Administrador, quiero consultar los cambios administrativos y de permisos, para revisar quién realizó cada operación y mantener la trazabilidad del sistema.
@@ -130,6 +145,11 @@ Como Administrador, quiero consultar los cambios administrativos y de permisos, 
 - Verificar que los registros permanecen disponibles después de desactivar una cuenta o elemento.
 - Cumplir R-05, R-07, R-09, R-11 y D-04.
 
+#### Implementación final
+
+- Los registros los generan disparadores de la base de datos. La API no ofrece ninguna ruta para crearlos, modificarlos ni borrarlos.
+- Filtros disponibles: actor (identificador o parte del correo), operación, elemento y rango de fechas, con paginación.
+
 ## Trazabilidad de la épica
 
 | Elemento | Referencia |
@@ -145,4 +165,4 @@ Como Administrador, quiero consultar los cambios administrativos y de permisos, 
 | Estados | Elementos de configuración: `Activo / Inactivo`; cuenta: `Activa / Desactivada`; solicitud: `Pendiente / Validada/Rechazada` |
 | Auditoría | Cambios administrativos y de permisos registrados y consultables en modo lectura |
 | Restricciones | R-03, R-04, R-05, R-07, R-08, R-09 y R-11 |
-| Decisiones | D-04, D-07, D-09 y D-11 |
+| Decisiones | D-04, D-07, D-09 y D-13 |

@@ -204,7 +204,7 @@ Como usuario autenticado, quiero cambiar mi contraseña desde mi perfil, para ma
 
 Como usuario, quiero iniciar sesión mediante una cuenta de Microsoft (preferiblemente asociada a la Universidad de Extremadura), para acceder sin introducir credenciales locales.
 
-- **Prioridad:** Could
+- **Prioridad:** Won't
 - **Estimación:** 9 h-p
 - **Incertidumbre:** Alta
 - **Predecesoras:** US-002, US-005
@@ -225,6 +225,10 @@ Como usuario, quiero iniciar sesión mediante una cuenta de Microsoft (preferibl
 - Verificar que el flujo alternativo no expone ni almacena credenciales externas.
 - Cumplir R-03, R-05, R-06, R-08, R-09 y A-02.
 
+#### Estado final
+
+- Descartada el 14/11/2026 (decisión D-20). No se implementó. El inicio de sesión local sigue siendo el único método, lo que cumple el criterio US-007-AC-06.
+
 ## Trazabilidad de la épica
 
 | Elemento | Referencia |
@@ -233,9 +237,9 @@ Como usuario, quiero iniciar sesión mediante una cuenta de Microsoft (preferibl
 | Objetivo | G-05 — Acceso controlado |
 | Alcance | S-01 — Gestión de cuenta y autenticación |
 | Indicador | M-05 — El 100 % de las pruebas definidas para autenticación y autorización producen el comportamiento esperado |
-| Historias | US-001, US-002, US-003, US-004,  US-005, US-006 y US-007 |
+| Historias | US-001, US-002, US-003, US-004, US-005 y US-006; US-007 descartada (D-20) |
 | Iteraciones | IT-01 e IT-02 |
 | Roles | Usuario y Administrador |
 | Autenticación principal | Correo electrónico y contraseña |
-| Autenticación alternativa | OAuth con Microsoft, prioridad Could |
+| Autenticación alternativa | OAuth con Microsoft (US-007), descartada: prioridad Won't |
 | Restricciones | R-03, R-04, R-05, R-06, R-08, R-09 y R-11 |

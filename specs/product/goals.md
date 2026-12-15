@@ -65,19 +65,19 @@ Reglas generales:
 - Recuperación y cambio de contraseña.
 - Consulta y edición del perfil propio.
 - Gestión de los roles Usuario, Conserje y Administrador.
-- Inicio de sesión OAuth como capacidad opcional si se mantiene en el alcance técnico.
+- El inicio de sesión OAuth (US-007) quedó fuera del alcance (decisión D-20).
 
 ### S-02 — Gestión de hallazgos por Conserjería
 
-Los Conserjes podrán:
+Las cuentas autenticadas podrán:
 
-- Publicar objetos encontrados únicamente en su facultad asignada.
-- Registrar categoría, descripción, fecha, centro o punto de custodia e imágenes cuando proceda.
+- Publicar objetos encontrados, indicando la facultad en la que se entregan. Un Conserje solo puede publicar en su facultad asignada (decisiones D-04 y D-21).
+- Registrar categoría, descripción, fecha, ubicación, punto de entrega e imágenes.
 - Añadir rasgos identificativos no públicos para facilitar la validación de una recuperación.
 - Consultar, editar y retirar sus hallazgos.
-- Marcar un hallazgo como Devuelto cuando se complete la recuperación.
+- Marcar un hallazgo como Devuelto.
 
-Los Usuarios podrán consultar hallazgos activos, pero no crear ni modificar publicaciones de hallazgos.
+La entrega asociada a una solicitud validada la registra el Conserje de la facultad, y el hallazgo pasa entonces a Devuelto (US-011).
 
 ### S-03 — Búsqueda guiada de objetos perdidos
 
@@ -169,11 +169,24 @@ La entrega física se realiza según las instrucciones del Conserje y las normas
 | Iteración | Objetivo principal | Alcance |
 | --- | --- | --- |
 | IT-01 | Cuenta, identidad y roles base | S-01; EP-001 |
-| IT-02 | Publicación de hallazgos por Conserjería | S-02; parte de EP-002 |
-| IT-03 | Búsqueda guiada y feed de pérdidas | S-03 y S-05; EP-003 y parte de EP-002 |
-| IT-04 | Solicitudes y validación de recuperación | S-04; EP-004 |
-| IT-05 | Administración y asignaciones | S-06; EP-005 |
+| IT-02 | Cuenta avanzada y publicación de hallazgos por Conserjería | S-01 y S-02; parte de EP-001 y EP-002 |
+| IT-03 | Búsqueda guiada y feed de pérdidas | S-03 y S-05; parte de EP-002 y EP-003 |
+| IT-04 | Solicitudes de recuperación y configuración base | S-04 y S-06; parte de EP-003, EP-004 y EP-005 |
+| IT-05 | Validación de recuperación, administración y asignaciones | S-04 y S-06; parte de EP-004 y EP-005 |
 | IT-06 | Implementación de historias adicionales y revisión final | Historias adicionales definidas para la iteración, S-07 |
+
+### Calendario de sprints
+
+Cada iteración dura una semana y va de miércoles a miércoles, alineada con la clase de prácticas (miércoles 17:30-19:30), donde se celebran la Sprint Review y la Retrospectiva del sprint que termina y la Sprint Planning del siguiente.
+
+| Iteración | Inicio (Sprint Planning) | Fin (Sprint Review y Retrospectiva) | Observaciones |
+| --- | --- | --- | --- |
+| IT-01 | 28/10/2026 | 04/11/2026 | La clase del 28/10 solo incluye la Planning de IT-01 |
+| IT-02 | 04/11/2026 | 11/11/2026 | |
+| IT-03 | 11/11/2026 | 18/11/2026 | |
+| IT-04 | 18/11/2026 | 25/11/2026 | |
+| IT-05 | 25/11/2026 | 02/12/2026 | |
+| IT-06 | 02/12/2026 | 09/12/2026 | 08/12 festivo; la clase del 09/12 cierra el proyecto |
 
 ### Distribución de historias por iteración
 
@@ -182,13 +195,15 @@ La capacidad efectiva disponible es de 40 h-p por semana. Las historias se asign
 | Iteración | Historias | Carga estimada |
 | --- | --- | ---: |
 | IT-01 | US-001, US-002, US-003, US-005 | 25 h-p |
-| IT-02 | US-004, US-006, US-007, US-009 | 35 h-p |
-| IT-03 | US-010, US-011, US-013, US-014 | 31 h-p |
+| IT-02 | US-004, US-006, US-007, US-008 | 35 h-p |
+| IT-03 | US-009, US-010, US-013, US-014 | 31 h-p |
 | IT-04 | US-015, US-016, US-017, US-018, US-019, US-023 | 35 h-p |
-| IT-05 | US-012, US-020, US-024, US-025 | 34 h-p |
+| IT-05 | US-011, US-020, US-024, US-025 | 34 h-p |
 | IT-06 | US-021, US-022, US-026 | 18 h-p |
 
-La carga máxima es de 35 h-p en IT-02 e IT-04, por debajo de la capacidad efectiva de 40 h-p por iteración. La suma de las estimaciones por iteración es 178 h-p (25 + 35 + 31 + 35 + 34 + 18), y coincide con la suma de las estimaciones de las épicas: EP-001 (46 h-p), EP-002 (46 h-p), EP-003 (24 h-p), EP-004 (31 h-p) y EP-005 (31 h-p). No se incluye trabajo técnico transversal no desglosado en historias.
+La carga máxima es de 35 h-p en IT-02 e IT-04, por debajo de la capacidad efectiva de 40 h-p por iteración. La suma de las estimaciones por iteración es 178 h-p (25 + 35 + 31 + 35 + 34 + 18), y coincide con la suma de las estimaciones de las épicas: EP-001 (46 h-p), EP-002 (34 h-p), EP-003 (24 h-p), EP-004 (43 h-p) y EP-005 (31 h-p). No se incluye trabajo técnico transversal no desglosado en historias.
+
+**Ejecución real.** Las historias se completaron en la iteración prevista, salvo la US-007 (inicio de sesión OAuth), que se descartó en IT-02 sin llegar a implementarse (decisión D-20). Las 24 historias restantes están finalizadas en Jira y forman parte de `develop` y `main`.
 
 Las historias no se consideran completas hasta cumplir la Definition of Done, sus criterios de aceptación y las restricciones aplicables.
 
@@ -225,11 +240,11 @@ Misión → objetivos → épicas → historias de usuario → tareas → códig
 
 | Épica | Nombre | Alcance | Objetivos | Indicadores |
 | --- | --- | --- | --- | --- |
-| EP-01 | Gestión de cuenta, identidad y perfil | S-01 | G-05 | M-05 |
-| EP-02 | Gestión y exploración de hallazgos | S-02 | G-01 | M-01 |
-| EP-03 | Búsqueda y avisos de pérdidas | S-03, S-05 | G-02, G-04 | M-02, M-04 |
-| EP-04 | Solicitudes y validación de recuperación | S-04 | G-03 | M-03 |
-| EP-05 | Administración y asignaciones | S-06 | G-05 | M-05 |
+| EP-001 | Gestión de cuenta, identidad y perfil | S-01 | G-05 | M-05 |
+| EP-002 | Gestión y exploración de objetos perdidos | S-02, S-03 | G-01, G-02 | M-01, M-02 |
+| EP-003 | Avisos independientes de objetos perdidos | S-05 | G-04 | M-04 |
+| EP-004 | Solicitudes de recuperación y trazabilidad | S-04 | G-03, G-05 | M-03, M-05 |
+| EP-005 | Administración y asignación de facultades | S-06 | G-05, G-06 | M-05 |
 
 S-07 y las condiciones de calidad, documentación, pruebas e instalación se verifican transversalmente durante IT-06 y no constituyen una épica funcional independiente.
 
@@ -252,9 +267,22 @@ Cualquier modificación de un objetivo, indicador, alcance, rol, estado, supuest
 | D-02 | 30/09/2026 | Los avisos de pérdidas y los hallazgos de Conserjería son canales diferenciados. | S-02, S-03, S-05, A-07 |
 | D-03 | 14/10/2026 | Se definen tres roles: Usuario, Conserje y Administrador. | S-01, S-06, G-05 |
 | D-04 | 14/10/2026 | Cada Conserje queda asignado a una facultad y solo puede gestionar hallazgos y solicitudes de ese ámbito. | S-02, S-04, S-06, R-05, R-08 |
-| D-05 | 14/10/2026 | Los Usuarios no publican hallazgos; los hallazgos solo pueden ser publicados por Conserjes. | S-02, G-01 |
+| D-05 | 14/10/2026 | Los Usuarios no publican hallazgos; los hallazgos solo pueden ser publicados por Conserjes. **Sustituida por D-21.** | S-02, G-01 |
 | D-06 | 14/10/2026 | La búsqueda de objetos perdidos se realiza mediante un formulario de categoría, descripción y facultad o centro, mostrando coincidencias de hallazgos. | S-03, G-02 |
 | D-07 | 14/10/2026 | La recuperación se solicita mediante un formulario con información justificativa, queda Pendiente y requiere validación de un Conserje antes de emitir el aviso al Usuario. | S-04, G-03 |
 | D-08 | 14/10/2026 | Se elimina el contacto externo como mecanismo de recuperación y se sustituye por solicitudes gestionadas dentro de la aplicación. | S-04, R-08 |
 | D-09 | 14/10/2026 | Los avisos de pérdidas permanecen desacoplados de los hallazgos de Conserjería y no generan coincidencias ni solicitudes automáticamente. | S-05, R-12 |
 | D-10 | 14/10/2026 | Se mantiene una planificación de seis iteraciones; IT-06 prioriza la implementación de historias adicionales y mantiene la integración, demostración, documentación y revisión final transversal. | Plan de ejecución, S-07, G-06 |
+| D-11 | — | Identificador no asignado. Al renumerar el registro de decisiones (15/10/2026) la antigua D-11 pasó a ser D-10; las referencias a «D-11» de EP-003, EP-004 y EP-005 se han sustituido por las decisiones aplicables (02/11/2026). | EP-003, EP-004, EP-005 |
+| D-12 | 02/11/2026 | US-011 (revisión y validación de solicitudes) se traslada de EP-002 a EP-004 para eliminar el ciclo de dependencias EP-002 ↔ EP-004 y alinearla con S-04. EP-002 pasa a 34 h-p y EP-004 a 43 h-p. | EP-002, EP-004, S-04, Plan de ejecución |
+| D-13 | 02/11/2026 | Hasta que estén disponibles US-023, US-024 y US-025 (IT-04 e IT-05), las facultades, categorías, roles y asignaciones de Conserjes necesarios para US-008 y siguientes se cargan mediante datos semilla ficticios. EP-005 depende únicamente de EP-001. | EP-002, EP-005, A-02, A-03, A-06 |
+| D-14 | 02/11/2026 | Se unifican las predecesoras entre specs, Excel y ProjectLibre: US-006 (US-001, US-002, US-005), US-007 (US-002, US-005), US-008 (US-002), US-011 (US-018, US-025), US-020 (US-011, US-018; se elimina la referencia a la inexistente US-012) y US-022 (US-009, US-014). | EP-001, EP-002, EP-004, Plan de ejecución |
+| D-15 | 02/11/2026 | La dedicación al proyecto se limita a 50 h/semana de equipo: 40 h para historias fuera de clase (Samuel, Ángel y Raúl 10 h; Luis y Marcos 5 h, en franjas L-V desde las 09:00) y 2 h por persona de clase de prácticas para gestión y reuniones. Se descarta reservar 1-2 h/día adicionales de actividades Scrum. En ProjectLibre cada integrante tiene un calendario propio con su franja y la clase, con unidades máximas al 100 %. | Constitution 5.2, Plan de ejecución, Coste |
+| D-16 | 02/11/2026 | Las ceremonias Scrum se celebran en la clase de prácticas (miércoles 17:30-19:30) con todo el equipo: Sprint Review (17:30-18:10) y Retrospectiva (18:10-18:40) del sprint que termina, Sprint Planning del siguiente (18:40-19:20) y Seguimiento de impedimentos y acciones (19:20-19:30). La primera clase (28/10) se dedica a la Sprint Planning de IT-01 (17:30-19:20) y su Seguimiento (19:20-19:30); la última (09/12), a la Sprint Review final de IT-06 (17:30-18:30) y su Retrospectiva (18:30-19:30). Los sprints duran una semana de miércoles a miércoles, del 28/10/2026 al 09/12/2026. Total de reuniones: 7 clases × 2 h × 5 personas = 70 h. | Constitution 5.3, Plan de ejecución, Coste |
+| D-17 | 04/11/2026 | En ProjectLibre cada historia de usuario es una única tarea con sus cinco asignaciones (horas por rol del Excel) y sus predecesoras US → US según las specs; el desglose en tareas TK por rol se mantiene en el Excel (hoja Tareas TK) y en Jira. Para evitar sobreasignaciones, dentro de cada sprint las historias se agrupan en tramos según sus dependencias internas: las historias de un mismo tramo se ejecutan en paralelo y cada persona dedica a cada una un porcentaje proporcional a sus horas (unidades = horas / (h/día × días del tramo)), de modo que su carga nunca supera el 100 %. La duración de cada tramo (días enteros) es la mínima para la persona más cargada; cada historia empieza tras el Seguimiento de su sprint y termina antes de su Sprint Review. Dentro de cada sprint las historias siguen el orden de épicas EP-001 → EP-002 → EP-003 → EP-005 → EP-004 (D-18). Verificado: 0 sobreasignaciones (carga máxima 100 %), 0 historias fuera de su sprint y 0 reuniones desplazadas. | Plan de ejecución, ProjectLibre, Excel |
+| D-18 | 04/11/2026 | La planificación por épicas se genera a partir de los mismos datos que la planificación por iteraciones (mismas historias, horas, asignaciones, dependencias y reuniones); solo cambia la agrupación: Inicio de sprint (Planning y Seguimiento), EP-001 a EP-005 y Cierre de sprint (Review y Retrospectiva). Para evitar ciclos entre épicas que ProjectLibre resuelve eliminando enlaces: (1) las historias de cada sprint se ordenan EP-001 → EP-002 → EP-003 → EP-005 → EP-004; (2) se elimina el enlace Retrospectiva → Sprint Planning siguiente, ya que todas las reuniones están fijadas en su fecha. Verificado: 49 tareas idénticas en ambas vistas, 0 diferencias de fechas, trabajo, coste, recursos o predecesoras; 0 sobreasignaciones y 0 historias fuera de sprint en ambas. | Plan de ejecución, ProjectLibre |
+| D-19 | 04/11/2026 | Se adopta definitivamente el calendario de sprints de miércoles a miércoles (28/10/2026 - 09/12/2026) con las ceremonias en la clase de prácticas (D-16). Las actas 05 y 06 y el proyecto de Jira recogen el calendario anterior (IT-01 a IT-06 de lunes a viernes, 26/10 - 04/12); las actas no se modifican porque reflejan lo acordado en su fecha, Jira se actualizará con las nuevas fechas y el cambio se registrará en el acta de la reunión del 11/11/2026. | Plan de ejecución, Actas, Jira |
+| D-20 | 14/11/2026 | US-007 (inicio de sesión OAuth) se descarta y pasa a prioridad Won't. Todas las cuentas usan correo y contraseña; el criterio US-006-AC-08 no se aplica. Su hueco en IT-02 no se reasigna. | S-01, EP-001, Plan de ejecución |
+| D-21 | 14/11/2026 | Sustituye a D-05: cualquier cuenta autenticada y activa puede publicar un hallazgo indicando la facultad donde lo entrega, y gestiona los hallazgos que publica. Un Conserje solo puede publicar y gestionar hallazgos de su facultad asignada (D-04). Introducida en SCRUM-103. | S-02, G-01, EP-002, US-008, US-010, US-025 |
+| D-22 | 02/12/2026 | La recuperación termina con un paso explícito: el Conserje de la facultad registra la entrega de una solicitud Validada y el hallazgo pasa a Devuelto. El aviso de decisión se guarda en la base de datos como no leído y se envía por correo al servidor de pruebas; la aplicación no incluye una bandeja de notificaciones y el resultado se consulta en las solicitudes propias. | S-04, EP-004, US-011, US-020, US-021 |
+| D-23 | 07/12/2026 | Los reportes de publicaciones solo los envían cuentas con rol Usuario. El Administrador puede consultarlos y marcarlos como revisados (`Pendiente → Revisado`); revisar un reporte no oculta ni modifica la publicación. | EP-004, US-022 |
