@@ -204,7 +204,7 @@ Como usuario autenticado, quiero cambiar mi contraseña desde mi perfil, para ma
 
 Como usuario, quiero iniciar sesión mediante una cuenta de Microsoft (preferiblemente asociada a la Universidad de Extremadura), para acceder sin introducir credenciales locales.
 
-- **Prioridad:** Could
+- **Prioridad:** Won't
 - **Estimación:** 9 h-p
 - **Incertidumbre:** Alta
 - **Predecesoras:** US-002, US-005
